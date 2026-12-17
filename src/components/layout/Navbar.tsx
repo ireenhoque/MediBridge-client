@@ -26,10 +26,11 @@ import { cn } from '@/lib/utils';
 
 const NAV_LINKS = [
   { href: '/', label: 'Home' },
-  { href: '/doctors', label: 'Find Specialists' },
+  { href: '/specialists', label: 'Find Specialists' },
   { href: '/departments', label: 'Departments' },
   { href: '/how-it-works', label: 'How It Works' },
-  { href: '/ai-assistant', label: 'AI Health Assistant' },
+  { href: '/about', label: 'About' },
+  { href: '/contact', label: 'Contact' },
 ];
 
 const ROLE_LABELS: Record<string, string> = {
