@@ -172,3 +172,19 @@ export interface CheckoutSessionResponse {
   sessionId: string;
   checkoutUrl: string;
 }
+
+export interface MonthlyAppointmentMetric {
+  month: string;
+  totalAppointments: number;
+  completedAppointments: number;
+  cancelledAppointments: number;
+}
+
+export interface OperatorAnalytics {
+  doctorId: string;
+  totalRevenue: number;
+  paidPayments: number;
+  averageRating: number;
+  reviewCount: number;
+  monthlyAppointments: MonthlyAppointmentMetric[];
+}
