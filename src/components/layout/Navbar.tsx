@@ -1,12 +1,12 @@
 'use client';
 
 import {
+  CalendarClock,
   ChevronDown,
+  Clock,
   HeartPulse,
-  LayoutDashboard,
   LogOut,
   Menu,
-  User,
   X,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -100,21 +100,39 @@ export function Navbar() {
                   <p className="truncate text-xs text-muted-foreground">{user.email}</p>
                 </div>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem>
-                  <Link
-                    href={`/dashboard/${user.role}`}
-                    className="flex w-full items-center gap-2"
-                  >
-                    <LayoutDashboard className="size-4" />
-                    <span>Dashboard</span>
-                  </Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem>
-                  <Link href="/profile" className="flex w-full items-center gap-2">
-                    <User className="size-4" />
-                    <span>Profile Settings</span>
-                  </Link>
-                </DropdownMenuItem>
+                {user.role === 'patient' && (
+                  <DropdownMenuItem>
+                    <Link
+                      href="/patient/appointments"
+                      className="flex w-full items-center gap-2"
+                    >
+                      <CalendarClock className="size-4" />
+                      <span>My Appointments</span>
+                    </Link>
+                  </DropdownMenuItem>
+                )}
+                {user.role === 'operator' && (
+                  <>
+                    <DropdownMenuItem>
+                      <Link
+                        href="/operator/queue"
+                        className="flex w-full items-center gap-2"
+                      >
+                        <CalendarClock className="size-4" />
+                        <span>Patient Queue</span>
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem>
+                      <Link
+                        href="/operator/availability"
+                        className="flex w-full items-center gap-2"
+                      >
+                        <Clock className="size-4" />
+                        <span>Manage Availability</span>
+                      </Link>
+                    </DropdownMenuItem>
+                  </>
+                )}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   onClick={() => void logout()}

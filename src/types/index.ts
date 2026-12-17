@@ -64,3 +64,67 @@ export interface PaginatedDoctorsResponse {
   items: DoctorProfile[];
   pagination: PaginationMeta;
 }
+
+export interface BreakWindow {
+  startTime: string;
+  endTime: string;
+}
+
+export interface DaySchedule {
+  dayOfWeek: number;
+  isWorking: boolean;
+  startTime: string;
+  endTime: string;
+  breaks: BreakWindow[];
+}
+
+export interface DoctorAvailability {
+  _id: string;
+  doctorId: string;
+  timezone: string;
+  weeklySchedule: DaySchedule[];
+  unavailableDates: string[];
+}
+
+export interface TimeSlot {
+  startTime: string;
+  endTime: string;
+  label: string;
+}
+
+export interface DoctorSlotsResponse {
+  doctorId: string;
+  date: string;
+  timezone: string;
+  consultationTypes: Array<'in-person' | 'online'>;
+  slots: TimeSlot[];
+}
+
+export type AppointmentStatus =
+  | 'pending'
+  | 'confirmed'
+  | 'cancelled'
+  | 'completed'
+  | 'rejected';
+
+export type PaymentStatus = 'pending' | 'paid' | 'failed' | 'refunded';
+
+export interface Appointment {
+  _id: string;
+  patientId: string;
+  patientName: string;
+  patientEmail: string;
+  doctorId: string;
+  doctorUserId: string;
+  doctorName: string;
+  departmentSlug: string;
+  slotStart: string;
+  slotEnd: string;
+  consultationType: 'in-person' | 'online';
+  consultationFee: number;
+  symptoms: string;
+  status: AppointmentStatus;
+  paymentStatus: PaymentStatus;
+  createdAt: string;
+  updatedAt: string;
+}

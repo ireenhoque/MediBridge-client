@@ -2,11 +2,12 @@
 
 import {
   AlertCircle,
+  CalendarClock,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  Info,
   Languages,
+  Loader2,
   MapPin,
   RotateCcw,
   Search,
@@ -14,19 +15,26 @@ import {
   Video,
   X,
 } from 'lucide-react';
-import { useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { toast } from 'sonner';
 import { SpecialistCard } from '@/components/shared/SpecialistCard';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useAuth } from '@/hooks/useAuth';
 import { apiFetch } from '@/lib/api';
+import { cn } from '@/lib/utils';
 import type {
+  Appointment,
   Department,
   DoctorProfile,
+  DoctorSlotsResponse,
   PaginatedDoctorsResponse,
   PaginationMeta,
+  TimeSlot,
 } from '@/types';
 
 type SortOption = 'newest' | 'fee-asc' | 'fee-desc' | 'exp-desc' | 'rating-desc';
@@ -37,8 +45,14 @@ const CONSULTATION_LABELS = {
   both: 'Online & In-Person',
 } as const;
 
+function getTodayStr(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
 export function SpecialistDirectory() {
+  const router = useRouter();
   const searchParams = useSearchParams();
+  const { user } = useAuth();
 
   const [searchInput, setSearchInput] = useState(searchParams.get('q') ?? '');
   const [debouncedSearch, setDebouncedSearch] = useState(searchParams.get('q') ?? '');
@@ -59,7 +73,19 @@ export function SpecialistDirectory() {
   });
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [refreshTick, setRefreshTick] = useState(0);
+
+  // Booking modal state
   const [selectedSpecialist, setSelectedSpecialist] = useState<DoctorProfile | null>(null);
+  const [bookingDate, setBookingDate] = useState(getTodayStr);
+  const [slotsData, setSlotsData] = useState<DoctorSlotsResponse | null>(null);
+  const [slotsLoading, setSlotsLoading] = useState(false);
+  const [slotsError, setSlotsError] = useState<string | null>(null);
+  const [selectedSlot, setSelectedSlot] = useState<TimeSlot | null>(null);
+  const [consultationType, setConsultationType] = useState<'online' | 'in-person'>('online');
+  const [symptoms, setSymptoms] = useState('');
+  const [bookingSubmitting, setBookingSubmitting] = useState(false);
+  const [bookingConflict, setBookingConflict] = useState<string | null>(null);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -82,8 +108,6 @@ export function SpecialistDirectory() {
       active = false;
     };
   }, []);
-
-  const [refreshTick, setRefreshTick] = useState(0);
 
   const buildQueryString = useCallback(() => {
     const params = new URLSearchParams();
@@ -124,12 +148,6 @@ export function SpecialistDirectory() {
     };
   }, [buildQueryString, refreshTick]);
 
-  const handleRetry = () => {
-    setIsLoading(true);
-    setError(null);
-    setRefreshTick((t) => t + 1);
-  };
-
   // Open specialist modal if ?specialist=<id> is provided
   const specialistIdParam = searchParams.get('specialist');
   useEffect(() => {
@@ -147,6 +165,50 @@ export function SpecialistDirectory() {
     };
   }, [specialistIdParam]);
 
+  // Fetch 30-min slots whenever selectedSpecialist or bookingDate changes
+  useEffect(() => {
+    if (!selectedSpecialist) return;
+    let active = true;
+
+    apiFetch<DoctorSlotsResponse>(
+      `/api/slots/doctor/${selectedSpecialist._id}?date=${bookingDate}`,
+    )
+      .then((res) => {
+        if (!active) return;
+        const payload = res.data ?? null;
+        setSlotsData(payload);
+        setSlotsError(null);
+        if (payload && payload.consultationTypes.length > 0) {
+          setConsultationType(payload.consultationTypes[0]);
+        }
+      })
+      .catch((err) => {
+        if (!active) return;
+        setSlotsError(err instanceof Error ? err.message : 'Unable to load slots.');
+      })
+      .finally(() => {
+        if (active) setSlotsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [selectedSpecialist, bookingDate]);
+
+  const openSpecialistModal = (specialist: DoctorProfile) => {
+    setSelectedSpecialist(specialist);
+    setSlotsLoading(true);
+    setSlotsError(null);
+    setSelectedSlot(null);
+    setBookingConflict(null);
+  };
+
+  const handleRetry = () => {
+    setIsLoading(true);
+    setError(null);
+    setRefreshTick((t) => t + 1);
+  };
+
   const resetFilters = () => {
     setSearchInput('');
     setDebouncedSearch('');
@@ -156,6 +218,52 @@ export function SpecialistDirectory() {
     setMaxFee('');
     setSortBy('newest');
     setPage(1);
+  };
+
+  const handleBookAppointment = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!selectedSpecialist || !selectedSlot) {
+      toast.error('Please select an available 30-minute slot.');
+      return;
+    }
+
+    if (symptoms.trim().length < 5) {
+      toast.error('Please describe your symptoms (at least 5 characters).');
+      return;
+    }
+
+    setBookingSubmitting(true);
+    setBookingConflict(null);
+
+    try {
+      await apiFetch<Appointment>('/api/appointments', {
+        method: 'POST',
+        body: JSON.stringify({
+          doctorId: selectedSpecialist._id,
+          slotStart: selectedSlot.startTime,
+          consultationType,
+          symptoms: symptoms.trim(),
+        }),
+      });
+
+      toast.success('Appointment booked! Status is pending confirmation.');
+      setSelectedSpecialist(null);
+      setSymptoms('');
+      setSelectedSlot(null);
+      router.push('/patient/appointments');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to book appointment.';
+      setBookingConflict(msg);
+      toast.error(msg);
+      // Refresh slots in case of 409 collision
+      apiFetch<DoctorSlotsResponse>(
+        `/api/slots/doctor/${selectedSpecialist._id}?date=${bookingDate}`,
+      )
+        .then((res) => setSlotsData(res.data ?? null))
+        .catch(() => undefined);
+    } finally {
+      setBookingSubmitting(false);
+    }
   };
 
   const hasActiveFilters =
@@ -173,7 +281,8 @@ export function SpecialistDirectory() {
           Find Verified Medical Specialists
         </h1>
         <p className="max-w-2xl text-sm text-muted-foreground">
-          Search verified specialists by name, medical department, city, and consultation fee.
+          Search verified specialists by name, medical department, city, and consultation fee,
+          then select an available 30-minute slot.
         </p>
       </div>
 
@@ -336,7 +445,7 @@ export function SpecialistDirectory() {
               <SpecialistCard
                 key={specialist._id}
                 specialist={specialist}
-                onViewProfile={setSelectedSpecialist}
+                onViewProfile={openSpecialistModal}
               />
             ))}
           </div>
@@ -372,15 +481,15 @@ export function SpecialistDirectory() {
         </>
       )}
 
-      {/* Specialist Profile Preview Modal */}
+      {/* Specialist Profile & Slot Booking Modal */}
       {selectedSpecialist && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="specialist-modal-title"
         >
-          <div className="w-full max-w-lg rounded-xl border bg-background p-6 shadow-xl">
+          <div className="my-8 w-full max-w-2xl rounded-xl border bg-background p-6 shadow-xl">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <Badge
@@ -401,7 +510,7 @@ export function SpecialistDirectory() {
                 type="button"
                 onClick={() => setSelectedSpecialist(null)}
                 className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-                aria-label="Close profile preview"
+                aria-label="Close profile modal"
               >
                 <X className="size-5" />
               </button>
@@ -409,7 +518,7 @@ export function SpecialistDirectory() {
 
             <div className="mt-4 space-y-3 border-y py-4 text-sm">
               <p className="leading-relaxed text-muted-foreground">{selectedSpecialist.bio}</p>
-              <div className="grid gap-2 pt-2 text-muted-foreground sm:grid-cols-2">
+              <div className="grid gap-2 pt-1 text-muted-foreground sm:grid-cols-2">
                 <div className="flex items-center gap-2">
                   <Stethoscope className="size-4 text-teal-600" />
                   <span>
@@ -433,28 +542,148 @@ export function SpecialistDirectory() {
               </div>
             </div>
 
-            <div className="mt-4 flex items-start gap-2 rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground">
-              <Info className="mt-0.5 size-4 shrink-0 text-teal-600" />
-              <span>
-                Slot selection and appointment booking will be enabled in the next stage.
-              </span>
-            </div>
-
-            <div className="mt-5 flex items-center justify-between">
-              <div>
-                <p className="text-xs text-muted-foreground">Consultation Fee</p>
-                <p className="text-xl font-bold text-foreground">
-                  ${selectedSpecialist.consultationFee}
-                </p>
+            {/* 30-Minute Slot Selection & Booking */}
+            <form onSubmit={handleBookAppointment} className="mt-4 space-y-4">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="booking-date">Select Date</Label>
+                  <Input
+                    id="booking-date"
+                    type="date"
+                    min={getTodayStr()}
+                    value={bookingDate}
+                    onChange={(e) => setBookingDate(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="booking-mode">Consultation Type</Label>
+                  <select
+                    id="booking-mode"
+                    value={consultationType}
+                    onChange={(e) =>
+                      setConsultationType(e.target.value as 'online' | 'in-person')
+                    }
+                    className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    {(slotsData?.consultationTypes ?? ['online', 'in-person']).map((mode) => (
+                      <option key={mode} value={mode}>
+                        {mode === 'online' ? 'Online Video Consultation' : 'In-Person Clinic Visit'}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
-              <Button
-                type="button"
-                onClick={() => setSelectedSpecialist(null)}
-                className="bg-teal-600 text-white hover:bg-teal-700"
-              >
-                Close
-              </Button>
-            </div>
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label className="flex items-center gap-1.5">
+                    <CalendarClock className="size-4 text-teal-600" />
+                    Available 30-Minute Slots
+                  </Label>
+                  {slotsData?.timezone && (
+                    <span className="text-xs text-muted-foreground">
+                      Timezone: {slotsData.timezone}
+                    </span>
+                  )}
+                </div>
+
+                {slotsLoading ? (
+                  <div className="flex items-center gap-2 py-4 text-sm text-muted-foreground">
+                    <Loader2 className="size-4 animate-spin" />
+                    Loading available slots...
+                  </div>
+                ) : slotsError ? (
+                  <p className="text-xs text-destructive">{slotsError}</p>
+                ) : !slotsData || slotsData.slots.length === 0 ? (
+                  <p className="rounded-lg border border-dashed p-3 text-xs text-muted-foreground">
+                    No available 30-minute slots for {bookingDate}. Try another date.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                    {slotsData.slots.map((slot) => {
+                      const active = selectedSlot?.startTime === slot.startTime;
+                      return (
+                        <button
+                          key={slot.startTime}
+                          type="button"
+                          onClick={() => {
+                            setSelectedSlot(slot);
+                            setBookingConflict(null);
+                          }}
+                          className={cn(
+                            'rounded-md border px-2.5 py-2 text-xs font-medium transition-colors',
+                            active
+                              ? 'border-teal-600 bg-teal-600 text-white'
+                              : 'border-border hover:border-teal-600/50 hover:bg-muted',
+                          )}
+                        >
+                          {slot.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="booking-symptoms">Symptoms / Reason for Visit</Label>
+                <textarea
+                  id="booking-symptoms"
+                  rows={3}
+                  value={symptoms}
+                  onChange={(e) => setSymptoms(e.target.value)}
+                  placeholder="Briefly describe your symptoms or reason for consultation..."
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                />
+              </div>
+
+              {bookingConflict && (
+                <div className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
+                  <AlertCircle className="mt-0.5 size-4 shrink-0" />
+                  <span>{bookingConflict}</span>
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+                <div>
+                  <p className="text-xs text-muted-foreground">Consultation Fee</p>
+                  <p className="text-xl font-bold text-foreground">
+                    ${selectedSpecialist.consultationFee}
+                  </p>
+                </div>
+
+                {!user ? (
+                  <Link
+                    href="/login"
+                    className={cn(
+                      buttonVariants({ variant: 'default' }),
+                      'bg-teal-600 text-white hover:bg-teal-700',
+                    )}
+                  >
+                    Sign in as Patient to Book
+                  </Link>
+                ) : user.role !== 'patient' ? (
+                  <p className="text-xs text-muted-foreground">
+                    Only patient accounts can book appointments.
+                  </p>
+                ) : (
+                  <Button
+                    type="submit"
+                    disabled={bookingSubmitting || !selectedSlot}
+                    className="bg-teal-600 text-white hover:bg-teal-700"
+                  >
+                    {bookingSubmitting ? (
+                      <>
+                        <Loader2 className="mr-2 size-4 animate-spin" />
+                        Booking...
+                      </>
+                    ) : (
+                      'Confirm Appointment'
+                    )}
+                  </Button>
+                )}
+              </div>
+            </form>
           </div>
         </div>
       )}
