@@ -3,6 +3,7 @@
 import {
   AlertCircle,
   CalendarClock,
+  CreditCard,
   FileText,
   Loader2,
   Stethoscope,
@@ -19,7 +20,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useAuth } from '@/hooks/useAuth';
 import { apiFetch } from '@/lib/api';
 import { cn } from '@/lib/utils';
-import type { Appointment, AppointmentStatus } from '@/types';
+import type { Appointment, AppointmentStatus, CheckoutSessionResponse } from '@/types';
 
 const STATUS_BADGE_CLASS: Record<AppointmentStatus, string> = {
   pending: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
@@ -35,6 +36,7 @@ export default function PatientAppointmentsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const [payingId, setPayingId] = useState<string | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
 
   const handleRetry = () => {
@@ -81,6 +83,25 @@ export default function PatientAppointmentsPage() {
     }
   };
 
+  const handlePayNow = async (appointmentId: string) => {
+    setPayingId(appointmentId);
+    try {
+      const res = await apiFetch<CheckoutSessionResponse>('/api/payments/checkout-session', {
+        method: 'POST',
+        body: JSON.stringify({ appointmentId }),
+      });
+      if (res.data?.checkoutUrl) {
+        window.location.assign(res.data.checkoutUrl);
+        return;
+      }
+      toast.error('Checkout URL was not returned.');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Unable to start payment.');
+    } finally {
+      setPayingId(null);
+    }
+  };
+
   return (
     <DashboardShell
       requiredRole="patient"
@@ -124,6 +145,7 @@ export default function PatientAppointmentsPage() {
         <div className="space-y-4">
           {appointments.map((appt) => {
             const canCancel = appt.status === 'pending' || appt.status === 'confirmed';
+            const canPay = canCancel && appt.paymentStatus !== 'paid';
             const start = new Date(appt.slotStart);
             const end = new Date(appt.slotEnd);
 
@@ -189,22 +211,40 @@ export default function PatientAppointmentsPage() {
                     </div>
                   )}
 
-                  {canCancel && (
-                    <div className="flex justify-end pt-1">
-                      <Button
-                        type="button"
-                        variant="destructive"
-                        size="sm"
-                        disabled={cancellingId === appt._id}
-                        onClick={() => void handleCancel(appt._id)}
-                      >
-                        {cancellingId === appt._id ? (
-                          <Loader2 className="mr-1.5 size-3.5 animate-spin" />
-                        ) : (
-                          <XCircle className="mr-1.5 size-3.5" />
-                        )}
-                        Cancel Appointment
-                      </Button>
+                  {(canPay || canCancel) && (
+                    <div className="flex flex-wrap justify-end gap-2 pt-1">
+                      {canPay && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={payingId === appt._id}
+                          onClick={() => void handlePayNow(appt._id)}
+                          className="bg-teal-600 text-white hover:bg-teal-700"
+                        >
+                          {payingId === appt._id ? (
+                            <Loader2 className="mr-1.5 size-3.5 animate-spin" />
+                          ) : (
+                            <CreditCard className="mr-1.5 size-3.5" />
+                          )}
+                          Pay Now (${appt.consultationFee})
+                        </Button>
+                      )}
+                      {canCancel && (
+                        <Button
+                          type="button"
+                          variant="destructive"
+                          size="sm"
+                          disabled={cancellingId === appt._id}
+                          onClick={() => void handleCancel(appt._id)}
+                        >
+                          {cancellingId === appt._id ? (
+                            <Loader2 className="mr-1.5 size-3.5 animate-spin" />
+                          ) : (
+                            <XCircle className="mr-1.5 size-3.5" />
+                          )}
+                          Cancel Appointment
+                        </Button>
+                      )}
                     </div>
                   )}
                 </CardContent>

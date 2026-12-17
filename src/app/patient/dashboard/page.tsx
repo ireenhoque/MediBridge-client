@@ -21,10 +21,11 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { apiFetch } from '@/lib/api';
 import { cn } from '@/lib/utils';
-import type { Appointment, AuthUser } from '@/types';
+import type { Appointment, AuthUser, PaymentRecord } from '@/types';
 
 export default function PatientDashboardPage() {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [payments, setPayments] = useState<PaymentRecord[]>([]);
   const [profile, setProfile] = useState<AuthUser | null>(null);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -38,10 +39,12 @@ export default function PatientDashboardPage() {
     Promise.all([
       apiFetch<Appointment[]>('/api/appointments/my'),
       apiFetch<AuthUser>('/api/users/me'),
+      apiFetch<PaymentRecord[]>('/api/payments/my'),
     ])
-      .then(([apptRes, meRes]) => {
+      .then(([apptRes, meRes, payRes]) => {
         if (!active) return;
         setAppointments(apptRes.data ?? []);
+        setPayments(payRes.data ?? []);
         if (meRes.data) {
           setProfile(meRes.data);
           setName(meRes.data.name ?? '');
@@ -315,23 +318,51 @@ export default function PatientDashboardPage() {
             </Card>
 
             <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-lg">
-                  <CreditCard className="size-5 text-teal-600" />
-                  Payment History
-                </CardTitle>
-                <CardDescription>Online checkout and receipts</CardDescription>
+              <CardHeader className="flex flex-row items-center justify-between">
+                <div>
+                  <CardTitle className="flex items-center gap-2 text-lg">
+                    <CreditCard className="size-5 text-teal-600" />
+                    Payment History
+                  </CardTitle>
+                  <CardDescription>Stripe checkout transactions</CardDescription>
+                </div>
+                <Link
+                  href="/patient/appointments"
+                  className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}
+                >
+                  Pay Eligible
+                </Link>
               </CardHeader>
               <CardContent className="space-y-3 text-sm text-muted-foreground">
-                <div className="rounded-lg border border-dashed bg-muted/20 p-6 text-center">
-                  <p className="font-medium text-foreground">
-                    Payment integration is scheduled for Stage 6.
-                  </p>
-                  <p className="mt-1 text-xs">
-                    Stripe Checkout, webhook verification, and downloadable consultation receipts
-                    will appear here once Stage 6 is enabled.
-                  </p>
-                </div>
+                {payments.length === 0 ? (
+                  <div className="rounded-lg border border-dashed bg-muted/20 p-6 text-center">
+                    <p className="font-medium text-foreground">No payment records yet.</p>
+                    <p className="mt-1 text-xs">
+                      Payments initiated from My Appointments will appear here.
+                    </p>
+                  </div>
+                ) : (
+                  payments.slice(0, 5).map((payment) => (
+                    <div
+                      key={payment._id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3"
+                    >
+                      <div>
+                        <p className="font-medium text-foreground">{payment.doctorName}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {payment.amount} {payment.currency.toUpperCase()} ·{' '}
+                          {new Date(payment.createdAt).toLocaleDateString()}
+                        </p>
+                      </div>
+                      <Badge
+                        variant={payment.status === 'paid' ? 'default' : 'secondary'}
+                        className="capitalize"
+                      >
+                        {payment.status}
+                      </Badge>
+                    </div>
+                  ))
+                )}
               </CardContent>
             </Card>
           </div>

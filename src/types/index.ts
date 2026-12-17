@@ -148,3 +148,27 @@ export interface Appointment {
   createdAt: string;
   updatedAt: string;
 }
+
+export type PaymentRecordStatus = 'pending' | 'paid' | 'failed' | 'cancelled';
+
+export interface PaymentRecord {
+  _id: string;
+  appointmentId: string;
+  patientId: string;
+  doctorId: string;
+  doctorName: string;
+  stripeSessionId: string;
+  amount: number;
+  currency: string;
+  status: PaymentRecordStatus;
+  paidAt: string | null;
+  failureReason: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CheckoutSessionResponse {
+  paymentId: string;
+  sessionId: string;
+  checkoutUrl: string;
+}
