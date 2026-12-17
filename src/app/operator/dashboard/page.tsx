@@ -16,11 +16,13 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { DashboardShell } from '@/components/dashboard/DashboardShell';
+import { ProfileImageUploader } from '@/components/shared/ProfileImageUploader';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useAuth } from '@/hooks/useAuth';
 import { apiFetch } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import type {
@@ -32,6 +34,7 @@ import type {
 } from '@/types';
 
 export default function OperatorDashboardPage() {
+  const { user: authUser, refetch: refetchSession } = useAuth();
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [doctorProfile, setDoctorProfile] = useState<DoctorProfile | null>(null);
@@ -135,6 +138,7 @@ export default function OperatorDashboardPage() {
         method: 'PUT',
         body: JSON.stringify({
           fullName,
+          ...(doctorProfile?.profileImage ? { profileImage: doctorProfile.profileImage } : {}),
           departmentSlug,
           specialty,
           qualifications,
@@ -387,6 +391,16 @@ export default function OperatorDashboardPage() {
               </Badge>
             </CardHeader>
             <CardContent>
+              <ProfileImageUploader
+                currentImageUrl={doctorProfile?.profileImage ?? authUser?.image}
+                displayName={fullName || authUser?.name || 'Specialist'}
+                onUploaded={async (imageUrl) => {
+                  setDoctorProfile((prev) =>
+                    prev ? { ...prev, profileImage: imageUrl } : prev,
+                  );
+                  await refetchSession();
+                }}
+              />
               <form onSubmit={handleSaveDoctorProfile} className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <Label htmlFor="doc-name">Full Name</Label>

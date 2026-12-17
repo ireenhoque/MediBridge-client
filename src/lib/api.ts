@@ -68,3 +68,22 @@ export async function downloadAppointmentInvoice(appointmentId: string): Promise
     URL.revokeObjectURL(objectUrl);
   }
 }
+
+export async function uploadProfileImage(file: File): Promise<string> {
+  const response = await fetch(`${API_BASE_URL}/api/users/profile-image`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: {
+      'Content-Type': file.type,
+    },
+    body: file,
+  });
+
+  const payload = (await response.json()) as ApiResponse<{ imageUrl: string }>;
+
+  if (!response.ok || !payload.data?.imageUrl) {
+    throw new Error(payload.message ?? `Upload failed with status ${response.status}`);
+  }
+
+  return payload.data.imageUrl;
+}

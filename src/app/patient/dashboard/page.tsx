@@ -15,16 +15,19 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { DashboardShell } from '@/components/dashboard/DashboardShell';
+import { ProfileImageUploader } from '@/components/shared/ProfileImageUploader';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useAuth } from '@/hooks/useAuth';
 import { apiFetch, downloadAppointmentInvoice } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import type { Appointment, AuthUser, PaymentRecord } from '@/types';
 
 export default function PatientDashboardPage() {
+  const { refetch: refetchSession } = useAuth();
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
   const [profile, setProfile] = useState<AuthUser | null>(null);
@@ -293,6 +296,14 @@ export default function PatientDashboardPage() {
                 </CardDescription>
               </CardHeader>
               <CardContent>
+                <ProfileImageUploader
+                  currentImageUrl={profile?.image}
+                  displayName={name || profile?.name || 'Patient'}
+                  onUploaded={async (imageUrl) => {
+                    setProfile((prev) => (prev ? { ...prev, image: imageUrl } : prev));
+                    await refetchSession();
+                  }}
+                />
                 <form onSubmit={handleSaveProfile} className="space-y-4">
                   <div className="space-y-1.5">
                     <Label htmlFor="p-name">Full Name</Label>
