@@ -7,11 +7,13 @@ import { DepartmentIcon } from '@/components/shared/DepartmentIcon';
 import { SpecialistCard } from '@/components/shared/SpecialistCard';
 import { buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useSavedSpecialists } from '@/hooks/useSavedSpecialists';
 import { apiFetch } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import type { Department, DoctorProfile, PaginatedDoctorsResponse } from '@/types';
 
 export function HomeDynamicSections() {
+  const { isPatient, savedIds, pendingId, toggleSave } = useSavedSpecialists();
   const [specialists, setSpecialists] = useState<DoctorProfile[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -77,7 +79,13 @@ export function HomeDynamicSections() {
         ) : (
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             {specialists.map((specialist) => (
-              <SpecialistCard key={specialist._id} specialist={specialist} />
+              <SpecialistCard
+                key={specialist._id}
+                specialist={specialist}
+                isSaved={savedIds.has(specialist._id)}
+                isSaving={pendingId === specialist._id}
+                onToggleSave={isPatient ? (doc) => void toggleSave(doc) : undefined}
+              />
             ))}
           </div>
         )}

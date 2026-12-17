@@ -1,4 +1,4 @@
-import { CheckCircle2, MapPin, Star, Stethoscope, Video } from 'lucide-react';
+import { CheckCircle2, Heart, Loader2, MapPin, Star, Stethoscope, Video } from 'lucide-react';
 import Link from 'next/link';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -10,6 +10,9 @@ import type { ConsultationType, DoctorProfile } from '@/types';
 interface SpecialistCardProps {
   specialist: DoctorProfile;
   onViewProfile?: (specialist: DoctorProfile) => void;
+  isSaved?: boolean;
+  isSaving?: boolean;
+  onToggleSave?: (specialist: DoctorProfile) => void;
 }
 
 const CONSULTATION_LABELS: Record<ConsultationType, string> = {
@@ -18,7 +21,13 @@ const CONSULTATION_LABELS: Record<ConsultationType, string> = {
   both: 'Online & In-Person',
 };
 
-export function SpecialistCard({ specialist, onViewProfile }: SpecialistCardProps) {
+export function SpecialistCard({
+  specialist,
+  onViewProfile,
+  isSaved = false,
+  isSaving = false,
+  onToggleSave,
+}: SpecialistCardProps) {
   const initials = specialist.fullName
     .replace(/^Dr\.\s*/i, '')
     .split(' ')
@@ -43,15 +52,42 @@ export function SpecialistCard({ specialist, onViewProfile }: SpecialistCardProp
               <p className="text-xs text-muted-foreground">{specialist.qualifications}</p>
             </div>
           </div>
-          {specialist.verificationStatus === 'verified' && (
-            <Badge
-              variant="secondary"
-              className="shrink-0 gap-1 bg-emerald-600/10 text-[10px] text-emerald-700 dark:text-emerald-300"
-            >
-              <CheckCircle2 className="size-3" />
-              Verified
-            </Badge>
-          )}
+          <div className="flex items-center gap-1.5">
+            {specialist.verificationStatus === 'verified' && (
+              <Badge
+                variant="secondary"
+                className="shrink-0 gap-1 bg-emerald-600/10 text-[10px] text-emerald-700 dark:text-emerald-300"
+              >
+                <CheckCircle2 className="size-3" />
+                Verified
+              </Badge>
+            )}
+            {onToggleSave && (
+              <button
+                type="button"
+                disabled={isSaving}
+                onClick={() => onToggleSave(specialist)}
+                aria-label={
+                  isSaved
+                    ? `Remove ${specialist.fullName} from saved specialists`
+                    : `Save ${specialist.fullName} to wishlist`
+                }
+                aria-pressed={isSaved}
+                className="inline-flex size-8 items-center justify-center rounded-full border bg-background text-muted-foreground transition-colors hover:bg-muted disabled:opacity-50"
+              >
+                {isSaving ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : (
+                  <Heart
+                    className={cn(
+                      'size-4',
+                      isSaved ? 'fill-rose-500 text-rose-500' : 'text-muted-foreground',
+                    )}
+                  />
+                )}
+              </button>
+            )}
+          </div>
         </div>
         <div className="flex flex-wrap gap-1.5">
           <Badge className="bg-teal-600/10 text-teal-700 hover:bg-teal-600/15 dark:text-teal-300">

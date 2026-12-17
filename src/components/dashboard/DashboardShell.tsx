@@ -3,6 +3,7 @@
 import {
   CalendarClock,
   Clock,
+  Heart,
   LayoutDashboard,
   Loader2,
   ShieldCheck,
@@ -26,6 +27,7 @@ const ROLE_NAV_ITEMS: Record<UserRole, NavItem[]> = {
   patient: [
     { href: '/patient/dashboard', label: 'Overview', icon: LayoutDashboard },
     { href: '/patient/appointments', label: 'My Appointments', icon: CalendarClock },
+    { href: '/patient/saved', label: 'Saved Specialists', icon: Heart },
     { href: '/specialists', label: 'Find Specialists', icon: Stethoscope },
   ],
   operator: [

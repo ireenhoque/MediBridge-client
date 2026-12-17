@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Heart,
   Languages,
   Loader2,
   MapPin,
@@ -26,6 +27,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuth } from '@/hooks/useAuth';
+import { useSavedSpecialists } from '@/hooks/useSavedSpecialists';
 import { apiFetch } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import type {
@@ -56,6 +58,7 @@ export function SpecialistDirectory() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user } = useAuth();
+  const { isPatient, savedIds, pendingId, toggleSave } = useSavedSpecialists();
 
   const [searchInput, setSearchInput] = useState(searchParams.get('q') ?? '');
   const [debouncedSearch, setDebouncedSearch] = useState(searchParams.get('q') ?? '');
@@ -496,6 +499,9 @@ export function SpecialistDirectory() {
                 key={specialist._id}
                 specialist={specialist}
                 onViewProfile={openSpecialistModal}
+                isSaved={savedIds.has(specialist._id)}
+                isSaving={pendingId === specialist._id}
+                onToggleSave={isPatient ? (doc) => void toggleSave(doc) : undefined}
               />
             ))}
           </div>
@@ -556,14 +562,39 @@ export function SpecialistDirectory() {
                   {selectedSpecialist.qualifications} · Reg: {selectedSpecialist.registrationNumber}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setSelectedSpecialist(null)}
-                className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-                aria-label="Close profile modal"
-              >
-                <X className="size-5" />
-              </button>
+              <div className="flex items-center gap-2">
+                {isPatient && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={pendingId === selectedSpecialist._id}
+                    onClick={() => void toggleSave(selectedSpecialist)}
+                  >
+                    {pendingId === selectedSpecialist._id ? (
+                      <Loader2 className="mr-1.5 size-4 animate-spin" />
+                    ) : (
+                      <Heart
+                        className={cn(
+                          'mr-1.5 size-4',
+                          savedIds.has(selectedSpecialist._id)
+                            ? 'fill-rose-500 text-rose-500'
+                            : 'text-muted-foreground',
+                        )}
+                      />
+                    )}
+                    {savedIds.has(selectedSpecialist._id) ? 'Saved' : 'Save'}
+                  </Button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setSelectedSpecialist(null)}
+                  className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                  aria-label="Close profile modal"
+                >
+                  <X className="size-5" />
+                </button>
+              </div>
             </div>
 
             <div className="mt-4 space-y-3 border-y py-4 text-sm">
