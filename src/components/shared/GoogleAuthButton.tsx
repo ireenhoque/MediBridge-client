@@ -8,15 +8,19 @@ import { signIn } from '@/lib/auth-client';
 
 interface GoogleAuthButtonProps {
   label?: string;
+  callbackPath?: string;
 }
 
-export function GoogleAuthButton({ label = 'Continue with Google' }: GoogleAuthButtonProps) {
+export function GoogleAuthButton({
+  label = 'Continue with Google',
+  callbackPath = '/',
+}: GoogleAuthButtonProps) {
   const [isLoading, setIsLoading] = useState(false);
 
   const handleGoogleSignIn = async () => {
     setIsLoading(true);
     try {
-      const callbackURL = `${window.location.origin}/`;
+      const callbackURL = `${window.location.origin}${callbackPath}`;
       const { error } = await signIn.social({
         provider: 'google',
         callbackURL,
@@ -36,7 +40,7 @@ export function GoogleAuthButton({ label = 'Continue with Google' }: GoogleAuthB
     <Button
       type="button"
       variant="outline"
-      className="w-full h-10 gap-2 font-medium"
+      className="h-10 w-full gap-2 font-medium"
       onClick={handleGoogleSignIn}
       disabled={isLoading}
     >

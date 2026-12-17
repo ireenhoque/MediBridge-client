@@ -7,23 +7,15 @@ import {
   Sparkles,
 } from 'lucide-react';
 import Link from 'next/link';
-import { DepartmentIcon } from '@/components/shared/DepartmentIcon';
+import { HomeDynamicSections } from '@/components/home/HomeDynamicSections';
 import { HeroSearchForm } from '@/components/shared/HeroSearchForm';
-import { SpecialistCard } from '@/components/shared/SpecialistCard';
 import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import {
-  DEMO_DEPARTMENTS,
-  DEMO_SPECIALISTS,
-  DEMO_TESTIMONIALS,
-  HOW_IT_WORKS_STEPS,
-} from '@/lib/demo-data';
+import { DEMO_TESTIMONIALS, HOW_IT_WORKS_STEPS } from '@/lib/demo-data';
 import { cn } from '@/lib/utils';
 
 export default function HomePage() {
-  const featuredSpecialists = DEMO_SPECIALISTS.slice(0, 3);
-
   return (
     <div className="flex flex-col">
       {/* Hero Section */}
@@ -70,87 +62,8 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Featured Specialists (Demo Preview) */}
-      <section className="mx-auto w-full max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-        <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-          <div>
-            <Badge variant="outline" className="mb-2">
-              Demo Preview Profiles
-            </Badge>
-            <h2 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-              Featured Medical Specialists
-            </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Sample specialist profiles illustrating fee transparency, clinic locations, and
-              consultation modes.
-            </p>
-          </div>
-          <Link
-            href="/specialists"
-            className={cn(buttonVariants({ variant: 'outline' }), 'shrink-0')}
-          >
-            View Directory
-            <ArrowRight className="ml-2 size-4" />
-          </Link>
-        </div>
-
-        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {featuredSpecialists.map((specialist) => (
-            <SpecialistCard key={specialist.id} specialist={specialist} />
-          ))}
-        </div>
-      </section>
-
-      {/* Medical Departments */}
-      <section className="border-y bg-muted/30">
-        <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-          <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-            <div>
-              <h2 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-                Browse by Medical Department
-              </h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Explore clinical specialties and jump directly to matching specialists.
-              </p>
-            </div>
-            <Link
-              href="/departments"
-              className={cn(buttonVariants({ variant: 'outline' }), 'shrink-0')}
-            >
-              All Departments
-              <ArrowRight className="ml-2 size-4" />
-            </Link>
-          </div>
-
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {DEMO_DEPARTMENTS.map((dept) => (
-              <Link
-                key={dept.slug}
-                href={`/specialists?department=${dept.slug}`}
-                className="group block h-full"
-              >
-                <Card className="h-full transition-all group-hover:border-teal-600/40 group-hover:shadow-md">
-                  <CardHeader className="flex flex-row items-center gap-3 pb-2">
-                    <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-teal-600/10 text-teal-700 dark:text-teal-300">
-                      <DepartmentIcon iconName={dept.iconName} />
-                    </div>
-                    <CardTitle className="text-lg">{dept.name}</CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-3">
-                    <p className="text-sm leading-relaxed text-muted-foreground">
-                      {dept.description}
-                    </p>
-                    <span className="inline-flex items-center text-xs font-medium text-teal-600 group-hover:underline">
-                      Explore {dept.name} specialists
-                      <ArrowRight className="ml-1 size-3.5" />
-                    </span>
-                  </CardContent>
-                </Card>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
+      {/* Live Featured Specialists & Medical Departments */}
+      <HomeDynamicSections />
 
       {/* How It Works */}
       <section className="mx-auto w-full max-w-7xl px-4 py-16 sm:px-6 lg:px-8">

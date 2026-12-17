@@ -1,8 +1,7 @@
 import { Baby, Bone, Brain, HeartPulse, Sparkles, Stethoscope } from 'lucide-react';
-import type { DemoDepartment } from '@/lib/demo-data';
 
 interface DepartmentIconProps {
-  iconName: DemoDepartment['iconName'];
+  iconName: string;
   className?: string;
 }
 

@@ -1,6 +1,9 @@
 import { z } from 'zod';
 
 export const loginSchema = z.object({
+  role: z.enum(['patient', 'operator', 'admin'], {
+    error: 'Please select your account role before signing in.',
+  }),
   email: z.string().email('Please enter a valid email address.'),
   password: z.string().min(1, 'Password is required.'),
 });
