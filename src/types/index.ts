@@ -188,3 +188,20 @@ export interface OperatorAnalytics {
   reviewCount: number;
   monthlyAppointments: MonthlyAppointmentMetric[];
 }
+
+export interface ReviewItem {
+  _id: string;
+  appointmentId?: string;
+  doctorId?: string;
+  patientName: string;
+  rating: number;
+  comment: string;
+  createdAt: string;
+}
+
+export interface PaginatedDoctorReviewsResponse {
+  averageRating: number;
+  reviewCount: number;
+  items: ReviewItem[];
+  pagination: PaginationMeta;
+}

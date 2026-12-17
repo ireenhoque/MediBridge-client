@@ -6,21 +6,29 @@ import {
   CreditCard,
   FileText,
   Loader2,
+  Star,
   Stethoscope,
   Video,
+  X,
   XCircle,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { DashboardShell } from '@/components/dashboard/DashboardShell';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Label } from '@/components/ui/label';
 import { useAuth } from '@/hooks/useAuth';
 import { apiFetch } from '@/lib/api';
 import { cn } from '@/lib/utils';
-import type { Appointment, AppointmentStatus, CheckoutSessionResponse } from '@/types';
+import type {
+  Appointment,
+  AppointmentStatus,
+  CheckoutSessionResponse,
+  ReviewItem,
+} from '@/types';
 
 const STATUS_BADGE_CLASS: Record<AppointmentStatus, string> = {
   pending: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
@@ -33,11 +41,26 @@ const STATUS_BADGE_CLASS: Record<AppointmentStatus, string> = {
 export default function PatientAppointmentsPage() {
   const { user, isLoading: authLoading } = useAuth();
   const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [myReviews, setMyReviews] = useState<ReviewItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [payingId, setPayingId] = useState<string | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
+
+  // Review modal state
+  const [reviewTarget, setReviewTarget] = useState<Appointment | null>(null);
+  const [reviewRating, setReviewRating] = useState<number>(5);
+  const [reviewComment, setReviewComment] = useState('');
+  const [submittingReview, setSubmittingReview] = useState(false);
+
+  const reviewedByApptId = useMemo(() => {
+    const map = new Map<string, ReviewItem>();
+    for (const r of myReviews) {
+      if (r.appointmentId) map.set(r.appointmentId, r);
+    }
+    return map;
+  }, [myReviews]);
 
   const handleRetry = () => {
     setIsLoading(true);
@@ -50,10 +73,14 @@ export default function PatientAppointmentsPage() {
       return;
     }
     let active = true;
-    apiFetch<Appointment[]>('/api/appointments/my')
-      .then((res) => {
+    Promise.all([
+      apiFetch<Appointment[]>('/api/appointments/my'),
+      apiFetch<ReviewItem[]>('/api/reviews/my').catch(() => null),
+    ])
+      .then(([apptRes, revRes]) => {
         if (!active) return;
-        setAppointments(res.data ?? []);
+        setAppointments(apptRes.data ?? []);
+        setMyReviews(revRes?.data ?? []);
         setError(null);
       })
       .catch((err) => {
@@ -102,6 +129,36 @@ export default function PatientAppointmentsPage() {
     }
   };
 
+  const handleSubmitReview = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!reviewTarget) return;
+    if (reviewComment.trim().length < 5) {
+      toast.error('Please write a review comment of at least 5 characters.');
+      return;
+    }
+
+    setSubmittingReview(true);
+    try {
+      await apiFetch('/api/reviews', {
+        method: 'POST',
+        body: JSON.stringify({
+          appointmentId: reviewTarget._id,
+          rating: reviewRating,
+          comment: reviewComment.trim(),
+        }),
+      });
+      toast.success('Thank you! Your review has been submitted.');
+      setReviewTarget(null);
+      setReviewComment('');
+      setReviewRating(5);
+      setRefreshTick((t) => t + 1);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Unable to submit review.');
+    } finally {
+      setSubmittingReview(false);
+    }
+  };
+
   return (
     <DashboardShell
       requiredRole="patient"
@@ -146,6 +203,8 @@ export default function PatientAppointmentsPage() {
           {appointments.map((appt) => {
             const canCancel = appt.status === 'pending' || appt.status === 'confirmed';
             const canPay = canCancel && appt.paymentStatus !== 'paid';
+            const existingReview = reviewedByApptId.get(appt._id);
+            const canReview = appt.status === 'completed' && !existingReview;
             const start = new Date(appt.slotStart);
             const end = new Date(appt.slotEnd);
 
@@ -211,8 +270,32 @@ export default function PatientAppointmentsPage() {
                     </div>
                   )}
 
-                  {(canPay || canCancel) && (
-                    <div className="flex flex-wrap justify-end gap-2 pt-1">
+                  {(canPay || canCancel || canReview || existingReview) && (
+                    <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                      {existingReview && (
+                        <Badge
+                          variant="secondary"
+                          className="gap-1 bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                        >
+                          <Star className="size-3 fill-amber-500 text-amber-500" />
+                          Reviewed ({existingReview.rating}/5)
+                        </Badge>
+                      )}
+                      {canReview && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            setReviewTarget(appt);
+                            setReviewRating(5);
+                            setReviewComment('');
+                          }}
+                        >
+                          <Star className="mr-1.5 size-3.5 text-amber-500" />
+                          Leave Review
+                        </Button>
+                      )}
                       {canPay && (
                         <Button
                           type="button"
@@ -251,6 +334,93 @@ export default function PatientAppointmentsPage() {
               </Card>
             );
           })}
+        </div>
+      )}
+
+      {reviewTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-md rounded-xl border bg-background p-6 shadow-xl">
+            <div className="flex items-start justify-between">
+              <div>
+                <h2 className="text-lg font-bold">Rate Your Consultation</h2>
+                <p className="text-xs text-muted-foreground">
+                  Specialist: {reviewTarget.doctorName}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReviewTarget(null)}
+                className="rounded-lg p-1 text-muted-foreground hover:bg-muted"
+                aria-label="Close review modal"
+              >
+                <X className="size-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmitReview} className="mt-4 space-y-4">
+              <div className="space-y-1.5">
+                <Label>Rating (1–5)</Label>
+                <div className="flex items-center gap-2">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <button
+                      key={star}
+                      type="button"
+                      onClick={() => setReviewRating(star)}
+                      className="rounded-md p-1 hover:bg-muted"
+                      aria-label={`Rate ${star} stars`}
+                    >
+                      <Star
+                        className={cn(
+                          'size-6',
+                          star <= reviewRating
+                            ? 'fill-amber-500 text-amber-500'
+                            : 'text-muted-foreground',
+                        )}
+                      />
+                    </button>
+                  ))}
+                  <span className="ml-2 text-xs text-muted-foreground">{reviewRating} / 5</span>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="review-comment">Your Feedback</Label>
+                <textarea
+                  id="review-comment"
+                  rows={4}
+                  value={reviewComment}
+                  onChange={(e) => setReviewComment(e.target.value)}
+                  placeholder="Share your experience with this specialist..."
+                  required
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 border-t pt-4">
+                <Button type="button" variant="outline" onClick={() => setReviewTarget(null)}>
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={submittingReview}
+                  className="bg-teal-600 text-white hover:bg-teal-700"
+                >
+                  {submittingReview ? (
+                    <>
+                      <Loader2 className="mr-2 size-4 animate-spin" />
+                      Submitting...
+                    </>
+                  ) : (
+                    'Submit Review'
+                  )}
+                </Button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
     </DashboardShell>

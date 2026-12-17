@@ -11,6 +11,7 @@ import {
   MapPin,
   RotateCcw,
   Search,
+  Star,
   Stethoscope,
   Video,
   X,
@@ -32,8 +33,10 @@ import type {
   Department,
   DoctorProfile,
   DoctorSlotsResponse,
+  PaginatedDoctorReviewsResponse,
   PaginatedDoctorsResponse,
   PaginationMeta,
+  ReviewItem,
   TimeSlot,
 } from '@/types';
 
@@ -86,6 +89,16 @@ export function SpecialistDirectory() {
   const [symptoms, setSymptoms] = useState('');
   const [bookingSubmitting, setBookingSubmitting] = useState(false);
   const [bookingConflict, setBookingConflict] = useState<string | null>(null);
+
+  // Public doctor reviews state
+  const [reviews, setReviews] = useState<ReviewItem[]>([]);
+  const [reviewsStats, setReviewsStats] = useState<{
+    averageRating: number;
+    reviewCount: number;
+  }>({ averageRating: 0, reviewCount: 0 });
+  const [reviewsPage, setReviewsPage] = useState(1);
+  const [reviewsTotalPages, setReviewsTotalPages] = useState(1);
+  const [reviewsLoading, setReviewsLoading] = useState(false);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -195,12 +208,49 @@ export function SpecialistDirectory() {
     };
   }, [selectedSpecialist, bookingDate]);
 
+  // Fetch public paginated reviews for selectedSpecialist
+  useEffect(() => {
+    if (!selectedSpecialist) return;
+    let active = true;
+
+    apiFetch<PaginatedDoctorReviewsResponse>(
+      `/api/reviews/doctor/${selectedSpecialist._id}?page=${reviewsPage}&limit=3`,
+    )
+      .then((res) => {
+        if (!active || !res.data) return;
+        setReviews(res.data.items);
+        setReviewsStats({
+          averageRating: res.data.averageRating,
+          reviewCount: res.data.reviewCount,
+        });
+        setReviewsTotalPages(res.data.pagination.totalPages);
+      })
+      .catch(() => {
+        if (!active) return;
+        setReviews([]);
+      })
+      .finally(() => {
+        if (active) setReviewsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [selectedSpecialist, reviewsPage]);
+
   const openSpecialistModal = (specialist: DoctorProfile) => {
     setSelectedSpecialist(specialist);
     setSlotsLoading(true);
     setSlotsError(null);
     setSelectedSlot(null);
     setBookingConflict(null);
+    setReviewsPage(1);
+    setReviewsLoading(true);
+    setReviews([]);
+    setReviewsStats({
+      averageRating: specialist.averageRating,
+      reviewCount: specialist.reviewCount,
+    });
   };
 
   const handleRetry = () => {
@@ -684,6 +734,79 @@ export function SpecialistDirectory() {
                 )}
               </div>
             </form>
+
+            {/* Patient Reviews & Ratings */}
+            <div className="mt-6 space-y-3 border-t pt-4">
+              <div className="flex items-center justify-between">
+                <h3 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+                  <Star className="size-4 fill-amber-500 text-amber-500" />
+                  Patient Reviews
+                  {reviewsStats.reviewCount > 0 && (
+                    <span className="font-normal text-muted-foreground">
+                      ({reviewsStats.averageRating.toFixed(1)} · {reviewsStats.reviewCount}{' '}
+                      {reviewsStats.reviewCount === 1 ? 'review' : 'reviews'})
+                    </span>
+                  )}
+                </h3>
+                {reviewsTotalPages > 1 && (
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      disabled={reviewsPage <= 1 || reviewsLoading}
+                      onClick={() => {
+                        setReviewsLoading(true);
+                        setReviewsPage((p) => Math.max(1, p - 1));
+                      }}
+                    >
+                      Prev
+                    </Button>
+                    <span className="text-xs text-muted-foreground">
+                      {reviewsPage}/{reviewsTotalPages}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      disabled={reviewsPage >= reviewsTotalPages || reviewsLoading}
+                      onClick={() => {
+                        setReviewsLoading(true);
+                        setReviewsPage((p) => Math.min(reviewsTotalPages, p + 1));
+                      }}
+                    >
+                      Next
+                    </Button>
+                  </div>
+                )}
+              </div>
+
+              {reviewsLoading ? (
+                <div className="flex items-center gap-2 py-3 text-xs text-muted-foreground">
+                  <Loader2 className="size-3.5 animate-spin" />
+                  Loading reviews...
+                </div>
+              ) : reviews.length === 0 ? (
+                <p className="rounded-lg border border-dashed p-3 text-xs text-muted-foreground">
+                  No patient reviews yet.
+                </p>
+              ) : (
+                <div className="space-y-2.5">
+                  {reviews.map((rev) => (
+                    <div key={rev._id} className="rounded-lg border bg-muted/20 p-3 text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-foreground">{rev.patientName}</span>
+                        <span className="flex items-center gap-1 text-amber-600">
+                          <Star className="size-3 fill-amber-500 text-amber-500" />
+                          {rev.rating}/5 · {new Date(rev.createdAt).toLocaleDateString()}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-muted-foreground">{rev.comment}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}
