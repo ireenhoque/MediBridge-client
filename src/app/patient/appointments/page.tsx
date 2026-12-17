@@ -1,9 +1,18 @@
 'use client';
 
-import { AlertCircle, CalendarClock, Loader2, Stethoscope, Video, XCircle } from 'lucide-react';
+import {
+  AlertCircle,
+  CalendarClock,
+  FileText,
+  Loader2,
+  Stethoscope,
+  Video,
+  XCircle,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import { DashboardShell } from '@/components/dashboard/DashboardShell';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -26,7 +35,6 @@ export default function PatientAppointmentsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
-
   const [refreshTick, setRefreshTick] = useState(0);
 
   const handleRetry = () => {
@@ -73,43 +81,13 @@ export default function PatientAppointmentsPage() {
     }
   };
 
-  if (authLoading) {
-    return (
-      <div className="mx-auto max-w-5xl px-4 py-12 text-sm text-muted-foreground">
-        Checking session...
-      </div>
-    );
-  }
-
-  if (!user || user.role !== 'patient') {
-    return (
-      <div className="mx-auto max-w-3xl px-4 py-16 text-center">
-        <h1 className="text-2xl font-bold">Patient Appointments</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Please sign in with a patient account to view and manage your appointments.
-        </p>
-        <Link
-          href="/login"
-          className={cn(
-            buttonVariants({ variant: 'default' }),
-            'mt-4 bg-teal-600 text-white hover:bg-teal-700',
-          )}
-        >
-          Go to Login
-        </Link>
-      </div>
-    );
-  }
-
   return (
-    <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8">
-      <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">My Appointments</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Track your booked 30-minute consultations and payment status.
-          </p>
-        </div>
+    <DashboardShell
+      requiredRole="patient"
+      title="My Appointments"
+      description="Track your booked 30-minute consultations, notes, and prescriptions."
+    >
+      <div className="flex justify-end">
         <Link
           href="/specialists"
           className={cn(
@@ -183,6 +161,34 @@ export default function PatientAppointmentsPage() {
                   <p className="rounded-md bg-muted/40 p-2.5 text-xs">
                     <strong className="text-foreground">Reason:</strong> {appt.symptoms}
                   </p>
+
+                  {(appt.consultationNotes || appt.prescription) && (
+                    <div className="space-y-2 rounded-lg border border-teal-600/20 bg-teal-600/5 p-3 text-xs">
+                      <p className="flex items-center gap-1.5 font-semibold text-foreground">
+                        <FileText className="size-3.5 text-teal-600" />
+                        Consultation Record
+                      </p>
+                      {appt.consultationNotes && (
+                        <p>
+                          <strong className="text-foreground">Notes:</strong>{' '}
+                          {appt.consultationNotes}
+                        </p>
+                      )}
+                      {appt.prescription && (
+                        <div className="space-y-1 border-t border-teal-600/15 pt-2">
+                          <p>
+                            <strong className="text-foreground">Medications:</strong>{' '}
+                            {appt.prescription.medications}
+                          </p>
+                          <p>
+                            <strong className="text-foreground">Instructions:</strong>{' '}
+                            {appt.prescription.instructions}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   {canCancel && (
                     <div className="flex justify-end pt-1">
                       <Button
@@ -207,6 +213,6 @@ export default function PatientAppointmentsPage() {
           })}
         </div>
       )}
-    </div>
+    </DashboardShell>
   );
 }

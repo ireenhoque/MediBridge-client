@@ -4,6 +4,7 @@ import { AlertCircle, Clock, Loader2, Plus, Save, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
+import { DashboardShell } from '@/components/dashboard/DashboardShell';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -98,44 +99,13 @@ export default function OperatorAvailabilityPage() {
     }
   };
 
-  if (authLoading) {
-    return (
-      <div className="mx-auto max-w-5xl px-4 py-12 text-sm text-muted-foreground">
-        Checking session...
-      </div>
-    );
-  }
-
-  if (!user || user.role !== 'operator') {
-    return (
-      <div className="mx-auto max-w-3xl px-4 py-16 text-center">
-        <h1 className="text-2xl font-bold">Doctor Availability</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Please sign in with a doctor/operator account to manage consultation availability.
-        </p>
-        <Link
-          href="/login"
-          className={cn(
-            buttonVariants({ variant: 'default' }),
-            'mt-4 bg-teal-600 text-white hover:bg-teal-700',
-          )}
-        >
-          Go to Login
-        </Link>
-      </div>
-    );
-  }
-
   return (
-    <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8">
-      <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Manage Weekly Availability</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Configure working days, daily hours, breaks, and unavailable dates. All appointment
-            slots are generated in fixed 30-minute intervals.
-          </p>
-        </div>
+    <DashboardShell
+      requiredRole="operator"
+      title="Manage Weekly Availability"
+      description="Configure working days, daily hours, and unavailable dates for 30-minute slots."
+    >
+      <div className="flex justify-end">
         <Link href="/operator/queue" className={cn(buttonVariants({ variant: 'outline' }))}>
           View Patient Queue
         </Link>
@@ -295,6 +265,6 @@ export default function OperatorAvailabilityPage() {
           </div>
         </form>
       )}
-    </div>
+    </DashboardShell>
   );
 }

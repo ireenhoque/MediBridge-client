@@ -5,6 +5,7 @@ import {
   ChevronDown,
   Clock,
   HeartPulse,
+  LayoutDashboard,
   LogOut,
   Menu,
   X,
@@ -100,6 +101,15 @@ export function Navbar() {
                   <p className="truncate text-xs text-muted-foreground">{user.email}</p>
                 </div>
                 <DropdownMenuSeparator />
+                <DropdownMenuItem>
+                  <Link
+                    href={`/${user.role}/dashboard`}
+                    className="flex w-full items-center gap-2"
+                  >
+                    <LayoutDashboard className="size-4" />
+                    <span>Dashboard</span>
+                  </Link>
+                </DropdownMenuItem>
                 {user.role === 'patient' && (
                   <DropdownMenuItem>
                     <Link

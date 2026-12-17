@@ -10,6 +10,18 @@ export interface AuthUser {
   verificationStatus: VerificationStatus;
   image?: string | null;
   emailVerified?: boolean;
+  phone?: string;
+  bio?: string;
+}
+
+export interface AdminUserRecord {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  verificationStatus: VerificationStatus;
+  emailVerified: boolean;
+  createdAt: string | null;
 }
 
 export type DepartmentIconName =
@@ -109,6 +121,12 @@ export type AppointmentStatus =
 
 export type PaymentStatus = 'pending' | 'paid' | 'failed' | 'refunded';
 
+export interface AppointmentPrescription {
+  medications: string;
+  instructions: string;
+  issuedAt: string;
+}
+
 export interface Appointment {
   _id: string;
   patientId: string;
@@ -125,6 +143,8 @@ export interface Appointment {
   symptoms: string;
   status: AppointmentStatus;
   paymentStatus: PaymentStatus;
+  consultationNotes?: string;
+  prescription?: AppointmentPrescription;
   createdAt: string;
   updatedAt: string;
 }

@@ -106,7 +106,7 @@ function LoginFormContent() {
 
         if (!cancelled) {
           toast.success(`Welcome back, ${res.data?.name ?? 'User'}!`);
-          router.replace('/');
+          router.replace(`/${actualRole}/dashboard`);
           router.refresh();
         }
       } catch {
@@ -156,7 +156,7 @@ function LoginFormContent() {
       }
 
       toast.success(`Welcome back, ${meRes.data?.name ?? data.user.name}!`);
-      router.push('/');
+      router.push(`/${actualRole}/dashboard`);
       router.refresh();
     } catch {
       toast.error('Unable to sign in. Please try again.');

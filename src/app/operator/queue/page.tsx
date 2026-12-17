@@ -4,16 +4,22 @@ import {
   AlertCircle,
   CalendarClock,
   CheckCircle2,
+  FileText,
   Loader2,
+  Save,
   Video,
+  X,
   XCircle,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
+import { DashboardShell } from '@/components/dashboard/DashboardShell';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { useAuth } from '@/hooks/useAuth';
 import { apiFetch } from '@/lib/api';
 import { cn } from '@/lib/utils';
@@ -33,8 +39,14 @@ export default function OperatorQueuePage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
-
   const [refreshTick, setRefreshTick] = useState(0);
+
+  // Consultation notes & prescription modal
+  const [editingAppt, setEditingAppt] = useState<Appointment | null>(null);
+  const [notes, setNotes] = useState('');
+  const [medications, setMedications] = useState('');
+  const [instructions, setInstructions] = useState('');
+  const [savingRecord, setSavingRecord] = useState(false);
 
   const handleRetry = () => {
     setIsLoading(true);
@@ -81,43 +93,52 @@ export default function OperatorQueuePage() {
     }
   };
 
-  if (authLoading) {
-    return (
-      <div className="mx-auto max-w-5xl px-4 py-12 text-sm text-muted-foreground">
-        Checking session...
-      </div>
-    );
-  }
+  const openConsultationModal = (appt: Appointment) => {
+    setEditingAppt(appt);
+    setNotes(appt.consultationNotes ?? '');
+    setMedications(appt.prescription?.medications ?? '');
+    setInstructions(appt.prescription?.instructions ?? '');
+  };
 
-  if (!user || user.role !== 'operator') {
-    return (
-      <div className="mx-auto max-w-3xl px-4 py-16 text-center">
-        <h1 className="text-2xl font-bold">Doctor Appointment Queue</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Please sign in with a doctor/operator account to manage your patient queue.
-        </p>
-        <Link
-          href="/login"
-          className={cn(
-            buttonVariants({ variant: 'default' }),
-            'mt-4 bg-teal-600 text-white hover:bg-teal-700',
-          )}
-        >
-          Go to Login
-        </Link>
-      </div>
-    );
-  }
+  const handleSaveConsultation = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!editingAppt) return;
+    setSavingRecord(true);
+    try {
+      const payload: {
+        consultationNotes: string;
+        prescription?: { medications: string; instructions: string };
+      } = {
+        consultationNotes: notes.trim(),
+      };
+      if (medications.trim() || instructions.trim()) {
+        payload.prescription = {
+          medications: medications.trim(),
+          instructions: instructions.trim(),
+        };
+      }
+
+      await apiFetch<Appointment>(`/api/appointments/${editingAppt._id}/consultation`, {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      });
+      toast.success('Consultation notes and prescription saved.');
+      setEditingAppt(null);
+      setRefreshTick((t) => t + 1);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to save consultation record.');
+    } finally {
+      setSavingRecord(false);
+    }
+  };
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8">
-      <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Patient Appointment Queue</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Review incoming 30-minute bookings and update consultation statuses.
-          </p>
-        </div>
+    <DashboardShell
+      requiredRole="operator"
+      title="Patient Appointment Queue"
+      description="Review incoming 30-minute bookings, update statuses, and issue consultation notes."
+    >
+      <div className="flex justify-end">
         <Link
           href="/operator/availability"
           className={cn(buttonVariants({ variant: 'outline' }))}
@@ -183,6 +204,12 @@ export default function OperatorQueuePage() {
                     <strong className="text-foreground">Symptoms / Reason:</strong> {appt.symptoms}
                   </p>
 
+                  {appt.consultationNotes && (
+                    <p className="rounded-md border border-teal-600/20 bg-teal-600/5 p-2.5 text-xs">
+                      <strong className="text-foreground">Notes:</strong> {appt.consultationNotes}
+                    </p>
+                  )}
+
                   <div className="flex flex-wrap justify-end gap-2 pt-1">
                     {appt.status === 'pending' && (
                       <>
@@ -228,6 +255,17 @@ export default function OperatorQueuePage() {
                         Mark Completed
                       </Button>
                     )}
+                    {(appt.status === 'confirmed' || appt.status === 'completed') && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => openConsultationModal(appt)}
+                      >
+                        <FileText className="mr-1.5 size-3.5" />
+                        {appt.consultationNotes ? 'Edit Notes / Rx' : 'Add Notes / Rx'}
+                      </Button>
+                    )}
                   </div>
                 </CardContent>
               </Card>
@@ -235,6 +273,86 @@ export default function OperatorQueuePage() {
           })}
         </div>
       )}
-    </div>
+
+      {/* Consultation Notes & Prescription Modal */}
+      {editingAppt && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-lg rounded-xl border bg-background p-6 shadow-xl">
+            <div className="flex items-start justify-between">
+              <div>
+                <h2 className="text-lg font-bold">Consultation Notes & Prescription</h2>
+                <p className="text-xs text-muted-foreground">
+                  Patient: {editingAppt.patientName}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingAppt(null)}
+                className="rounded-lg p-1 text-muted-foreground hover:bg-muted"
+              >
+                <X className="size-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveConsultation} className="mt-4 space-y-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="c-notes">Consultation Notes</Label>
+                <textarea
+                  id="c-notes"
+                  rows={4}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  required
+                  placeholder="Clinical observations, recommendations, follow-up plan..."
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="c-meds">Prescription Medications (Optional)</Label>
+                <Input
+                  id="c-meds"
+                  value={medications}
+                  onChange={(e) => setMedications(e.target.value)}
+                  placeholder="e.g., Paracetamol 500mg"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="c-inst">Dosage & Instructions (Optional)</Label>
+                <Input
+                  id="c-inst"
+                  value={instructions}
+                  onChange={(e) => setInstructions(e.target.value)}
+                  placeholder="e.g., 1 tablet twice daily after meals for 5 days"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 border-t pt-4">
+                <Button type="button" variant="outline" onClick={() => setEditingAppt(null)}>
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={savingRecord}
+                  className="bg-teal-600 text-white hover:bg-teal-700"
+                >
+                  {savingRecord ? (
+                    <Loader2 className="mr-2 size-4 animate-spin" />
+                  ) : (
+                    <Save className="mr-2 size-4" />
+                  )}
+                  Save Record
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </DashboardShell>
   );
 }

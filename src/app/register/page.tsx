@@ -5,7 +5,7 @@ import { HeartPulse, Loader2, Stethoscope, UserCheck } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 import { GoogleAuthButton } from '@/components/shared/GoogleAuthButton';
 import { Button } from '@/components/ui/button';
@@ -31,7 +31,7 @@ export default function RegisterPage() {
     register,
     handleSubmit,
     setValue,
-    watch,
+    control,
     formState: { errors },
   } = useForm<RegisterFormValues>({
     resolver: zodResolver(registerSchema),
@@ -43,7 +43,7 @@ export default function RegisterPage() {
     },
   });
 
-  const selectedRole = watch('role');
+  const selectedRole = useWatch({ control, name: 'role' });
 
   const onSubmit = async (values: RegisterFormValues) => {
     setIsSubmitting(true);
