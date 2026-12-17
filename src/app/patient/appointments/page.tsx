@@ -4,6 +4,7 @@ import {
   AlertCircle,
   CalendarClock,
   CreditCard,
+  Download,
   FileText,
   Loader2,
   Star,
@@ -21,7 +22,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { useAuth } from '@/hooks/useAuth';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, downloadAppointmentInvoice } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import type {
   Appointment,
@@ -46,6 +47,7 @@ export default function PatientAppointmentsPage() {
   const [error, setError] = useState<string | null>(null);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [payingId, setPayingId] = useState<string | null>(null);
+  const [downloadingInvoiceId, setDownloadingInvoiceId] = useState<string | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
 
   // Review modal state
@@ -129,6 +131,18 @@ export default function PatientAppointmentsPage() {
     }
   };
 
+  const handleDownloadInvoice = async (appointmentId: string) => {
+    setDownloadingInvoiceId(appointmentId);
+    try {
+      await downloadAppointmentInvoice(appointmentId);
+      toast.success('Invoice PDF downloaded.');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Unable to download invoice.');
+    } finally {
+      setDownloadingInvoiceId(null);
+    }
+  };
+
   const handleSubmitReview = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!reviewTarget) return;
@@ -203,6 +217,10 @@ export default function PatientAppointmentsPage() {
           {appointments.map((appt) => {
             const canCancel = appt.status === 'pending' || appt.status === 'confirmed';
             const canPay = canCancel && appt.paymentStatus !== 'paid';
+            const canDownloadInvoice =
+              appt.paymentStatus === 'paid' &&
+              appt.status !== 'cancelled' &&
+              appt.status !== 'rejected';
             const existingReview = reviewedByApptId.get(appt._id);
             const canReview = appt.status === 'completed' && !existingReview;
             const start = new Date(appt.slotStart);
@@ -270,8 +288,24 @@ export default function PatientAppointmentsPage() {
                     </div>
                   )}
 
-                  {(canPay || canCancel || canReview || existingReview) && (
+                  {(canPay || canCancel || canReview || existingReview || canDownloadInvoice) && (
                     <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                      {canDownloadInvoice && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={downloadingInvoiceId === appt._id}
+                          onClick={() => void handleDownloadInvoice(appt._id)}
+                        >
+                          {downloadingInvoiceId === appt._id ? (
+                            <Loader2 className="mr-1.5 size-3.5 animate-spin" />
+                          ) : (
+                            <Download className="mr-1.5 size-3.5" />
+                          )}
+                          Download Invoice
+                        </Button>
+                      )}
                       {existingReview && (
                         <Badge
                           variant="secondary"

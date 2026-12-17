@@ -6,6 +6,7 @@ import {
   CalendarClock,
   CheckCircle2,
   CreditCard,
+  Download,
   Loader2,
   Save,
   XCircle,
@@ -19,7 +20,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, downloadAppointmentInvoice } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import type { Appointment, AuthUser, PaymentRecord } from '@/types';
 
@@ -33,6 +34,7 @@ export default function PatientDashboardPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
+  const [downloadingInvoiceId, setDownloadingInvoiceId] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -111,6 +113,26 @@ export default function PatientDashboardPage() {
       toast.error(err instanceof Error ? err.message : 'Failed to update profile.');
     } finally {
       setIsSavingProfile(false);
+    }
+  };
+
+  const appointmentStatusById = useMemo(() => {
+    const map = new Map<string, Appointment['status']>();
+    for (const a of appointments) {
+      map.set(a._id, a.status);
+    }
+    return map;
+  }, [appointments]);
+
+  const handleDownloadInvoice = async (appointmentId: string) => {
+    setDownloadingInvoiceId(appointmentId);
+    try {
+      await downloadAppointmentInvoice(appointmentId);
+      toast.success('Invoice PDF downloaded.');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Unable to download invoice.');
+    } finally {
+      setDownloadingInvoiceId(null);
     }
   };
 
@@ -342,26 +364,51 @@ export default function PatientDashboardPage() {
                     </p>
                   </div>
                 ) : (
-                  payments.slice(0, 5).map((payment) => (
-                    <div
-                      key={payment._id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3"
-                    >
-                      <div>
-                        <p className="font-medium text-foreground">{payment.doctorName}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {payment.amount} {payment.currency.toUpperCase()} ·{' '}
-                          {new Date(payment.createdAt).toLocaleDateString()}
-                        </p>
-                      </div>
-                      <Badge
-                        variant={payment.status === 'paid' ? 'default' : 'secondary'}
-                        className="capitalize"
+                  payments.slice(0, 5).map((payment) => {
+                    const apptStatus = appointmentStatusById.get(payment.appointmentId);
+                    const canDownload =
+                      payment.status === 'paid' &&
+                      apptStatus !== 'cancelled' &&
+                      apptStatus !== 'rejected';
+                    return (
+                      <div
+                        key={payment._id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3"
                       >
-                        {payment.status}
-                      </Badge>
-                    </div>
-                  ))
+                        <div>
+                          <p className="font-medium text-foreground">{payment.doctorName}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {payment.amount} {payment.currency.toUpperCase()} ·{' '}
+                            {new Date(payment.createdAt).toLocaleDateString()}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Badge
+                            variant={payment.status === 'paid' ? 'default' : 'secondary'}
+                            className="capitalize"
+                          >
+                            {payment.status}
+                          </Badge>
+                          {canDownload && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="xs"
+                              disabled={downloadingInvoiceId === payment.appointmentId}
+                              onClick={() => void handleDownloadInvoice(payment.appointmentId)}
+                            >
+                              {downloadingInvoiceId === payment.appointmentId ? (
+                                <Loader2 className="mr-1 size-3 animate-spin" />
+                              ) : (
+                                <Download className="mr-1 size-3" />
+                              )}
+                              Invoice
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })
                 )}
               </CardContent>
             </Card>

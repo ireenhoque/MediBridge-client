@@ -27,3 +27,44 @@ export async function apiFetch<T>(
 
   return payload;
 }
+
+export async function downloadAppointmentInvoice(appointmentId: string): Promise<void> {
+  const response = await fetch(
+    `${API_BASE_URL}/api/payments/appointment/${encodeURIComponent(appointmentId)}/invoice`,
+    {
+      method: 'GET',
+      credentials: 'include',
+    },
+  );
+
+  if (!response.ok) {
+    if (response.status === 401) {
+      throw new Error('Your session has expired. Please sign in again to download your invoice.');
+    }
+    let message = `Unable to download invoice (status ${response.status}).`;
+    try {
+      const errJson = (await response.json()) as { message?: string };
+      if (errJson.message) message = errJson.message;
+    } catch {
+      // Ignore non-JSON error body
+    }
+    throw new Error(message);
+  }
+
+  const disposition = response.headers.get('content-disposition') ?? '';
+  const match = disposition.match(/filename="([^"]+)"/i);
+  const filename = match?.[1] ?? `medibridge-invoice-${appointmentId}.pdf`;
+
+  const blob = await response.blob();
+  const objectUrl = URL.createObjectURL(blob);
+  try {
+    const link = document.createElement('a');
+    link.href = objectUrl;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
