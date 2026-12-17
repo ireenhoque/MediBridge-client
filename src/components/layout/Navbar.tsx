@@ -29,6 +29,7 @@ const NAV_LINKS = [
   { href: '/', label: 'Home' },
   { href: '/specialists', label: 'Find Specialists' },
   { href: '/departments', label: 'Departments' },
+  { href: '/ai-assistant', label: 'AI Health Assistant' },
   { href: '/how-it-works', label: 'How It Works' },
   { href: '/about', label: 'About' },
   { href: '/contact', label: 'Contact' },

@@ -205,3 +205,22 @@ export interface PaginatedDoctorReviewsResponse {
   items: ReviewItem[];
   pagination: PaginationMeta;
 }
+
+export interface AiSuggestedSpecialist {
+  _id: string;
+  fullName: string;
+  specialty: string;
+  consultationFee: number;
+  location: string;
+  clinicName: string;
+  averageRating: number;
+  reviewCount: number;
+}
+
+export interface AiHealthAssistantResponse {
+  reply: string;
+  urgency: 'routine' | 'prompt_evaluation' | 'emergency';
+  disclaimer: string;
+  recommendedDepartment: { slug: string; name: string } | null;
+  suggestedSpecialists: AiSuggestedSpecialist[];
+}
