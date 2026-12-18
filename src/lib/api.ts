@@ -1,8 +1,11 @@
+import type { AdminPaginationMeta } from '@/types';
+
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:5000';
 
 export interface ApiResponse<T> {
   success: boolean;
   data?: T;
+  pagination?: AdminPaginationMeta;
   message?: string;
   errors?: Record<string, string[] | undefined>;
 }

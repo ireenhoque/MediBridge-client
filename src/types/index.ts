@@ -72,6 +72,11 @@ export interface PaginationMeta {
   totalPages: number;
 }
 
+export interface AdminPaginationMeta extends PaginationMeta {
+  hasNextPage: boolean;
+  hasPreviousPage: boolean;
+}
+
 export interface PaginatedDoctorsResponse {
   items: DoctorProfile[];
   pagination: PaginationMeta;
