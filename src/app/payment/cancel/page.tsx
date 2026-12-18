@@ -1,4 +1,4 @@
-import { XCircle } from 'lucide-react';
+import { AlertCircle } from 'lucide-react';
 import Link from 'next/link';
 import { buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -9,28 +9,37 @@ export default function PaymentCancelPage() {
     <div className="mx-auto flex min-h-[calc(100vh-10rem)] max-w-lg items-center px-4 py-12">
       <Card className="w-full text-center">
         <CardHeader>
-          <XCircle className="mx-auto mb-2 size-10 text-amber-600" />
-          <CardTitle>Payment Cancelled</CardTitle>
+          <AlertCircle className="mx-auto mb-2 size-10 text-amber-600" />
+          <CardTitle>Checkout Closed</CardTitle>
           <CardDescription>
-            Your Stripe Checkout session was cancelled. No charges were completed.
+            You left Stripe Checkout. Leaving Checkout does not automatically cancel your
+            appointment or confirm whether a payment was completed. MediBridge only shows a
+            payment as confirmed after Stripe notifies our server and the payment is verified.
           </CardDescription>
         </CardHeader>
-        <CardContent className="flex flex-wrap justify-center gap-3">
-          <Link
-            href="/patient/appointments"
-            className={cn(
-              buttonVariants({ variant: 'default' }),
-              'bg-teal-600 text-white hover:bg-teal-700',
-            )}
-          >
-            Return to My Appointments
-          </Link>
-          <Link
-            href="/patient/dashboard"
-            className={cn(buttonVariants({ variant: 'outline' }))}
-          >
-            Patient Dashboard
-          </Link>
+        <CardContent className="space-y-4">
+          <p className="text-sm text-muted-foreground">
+            If you completed a payment, your appointment status will update after server
+            verification. Otherwise, return to My Appointments to check the latest status and
+            retry payment if the appointment is still active and eligible.
+          </p>
+          <div className="flex flex-wrap justify-center gap-3">
+            <Link
+              href="/patient/appointments"
+              className={cn(
+                buttonVariants({ variant: 'default' }),
+                'bg-teal-600 text-white hover:bg-teal-700',
+              )}
+            >
+              Return to My Appointments
+            </Link>
+            <Link
+              href="/patient/dashboard"
+              className={cn(buttonVariants({ variant: 'outline' }))}
+            >
+              Patient Dashboard
+            </Link>
+          </div>
         </CardContent>
       </Card>
     </div>

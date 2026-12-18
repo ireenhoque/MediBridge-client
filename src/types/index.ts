@@ -173,6 +173,8 @@ export interface PaymentRecord {
   status: PaymentRecordStatus;
   paidAt: string | null;
   failureReason: string | null;
+  requiresReconciliation?: boolean;
+  reconciliationReason?: string | null;
   createdAt: string;
   updatedAt: string;
 }

@@ -14,7 +14,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { DashboardShell } from '@/components/dashboard/DashboardShell';
 import { Badge } from '@/components/ui/badge';
@@ -49,6 +49,7 @@ export default function PatientAppointmentsPage() {
   const [error, setError] = useState<string | null>(null);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [payingId, setPayingId] = useState<string | null>(null);
+  const paymentInFlightRef = useRef(false);
   const [downloadingInvoiceId, setDownloadingInvoiceId] = useState<string | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
 
@@ -115,6 +116,8 @@ export default function PatientAppointmentsPage() {
   };
 
   const handlePayNow = async (appointmentId: string) => {
+    if (paymentInFlightRef.current) return;
+    paymentInFlightRef.current = true;
     setPayingId(appointmentId);
     try {
       const res = await apiFetch<CheckoutSessionResponse>('/api/payments/checkout-session', {
@@ -127,8 +130,13 @@ export default function PatientAppointmentsPage() {
       }
       toast.error('Checkout URL was not returned.');
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Unable to start payment.');
+      const message = err instanceof Error ? err.message : 'Unable to start payment.';
+      toast.error(message);
+      if (message.toLowerCase().includes('expired')) {
+        setRefreshTick((t) => t + 1);
+      }
     } finally {
+      paymentInFlightRef.current = false;
       setPayingId(null);
     }
   };
@@ -259,6 +267,14 @@ export default function PatientAppointmentsPage() {
                     <strong className="text-foreground">Reason:</strong> {appt.symptoms}
                   </p>
 
+                  {canPay && appt.paymentStatus === 'failed' && (
+                    <p className="rounded-md border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-700 dark:text-amber-300">
+                      Your previous payment attempt failed or the checkout session expired before
+                      payment was confirmed. You can retry payment while this appointment remains
+                      active.
+                    </p>
+                  )}
+
                   {(appt.consultationNotes || appt.prescription) && (
                     <div className="space-y-2 rounded-lg border border-teal-600/20 bg-teal-600/5 p-3 text-xs">
                       <p className="flex items-center gap-1.5 font-semibold text-foreground">
@@ -332,7 +348,7 @@ export default function PatientAppointmentsPage() {
                         <Button
                           type="button"
                           size="sm"
-                          disabled={payingId === appt._id}
+                          disabled={payingId !== null || cancellingId === appt._id}
                           onClick={() => void handlePayNow(appt._id)}
                           className="bg-teal-600 text-white hover:bg-teal-700"
                         >
@@ -341,7 +357,9 @@ export default function PatientAppointmentsPage() {
                           ) : (
                             <CreditCard className="mr-1.5 size-3.5" />
                           )}
-                          Pay Now ({formatBDT(appt.consultationFee)})
+                          {payingId === appt._id
+                            ? 'Redirecting to Checkout...'
+                            : `${appt.paymentStatus === 'failed' ? 'Retry Payment' : 'Pay Now'} (${formatBDT(appt.consultationFee)})`}
                         </Button>
                       )}
                       {canCancel && (
@@ -349,7 +367,7 @@ export default function PatientAppointmentsPage() {
                           type="button"
                           variant="destructive"
                           size="sm"
-                          disabled={cancellingId === appt._id}
+                          disabled={cancellingId === appt._id || payingId === appt._id}
                           onClick={() => void handleCancel(appt._id)}
                         >
                           {cancellingId === appt._id ? (
