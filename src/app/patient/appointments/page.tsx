@@ -23,6 +23,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { useAuth } from '@/hooks/useAuth';
 import { apiFetch, downloadAppointmentInvoice } from '@/lib/api';
+import { formatBDT } from '@/lib/currency';
 import { formatDhakaSlotRange } from '@/lib/date';
 import { cn } from '@/lib/utils';
 import type {
@@ -251,7 +252,7 @@ export default function PatientAppointmentsPage() {
                     </span>
                     <span className="flex items-center gap-1.5">
                       <Stethoscope className="size-4 text-teal-600" />
-                      Fee: ${appt.consultationFee}
+                      Fee: {formatBDT(appt.consultationFee)}
                     </span>
                   </div>
                   <p className="rounded-md bg-muted/40 p-2.5 text-xs">
@@ -340,7 +341,7 @@ export default function PatientAppointmentsPage() {
                           ) : (
                             <CreditCard className="mr-1.5 size-3.5" />
                           )}
-                          Pay Now (${appt.consultationFee})
+                          Pay Now ({formatBDT(appt.consultationFee)})
                         </Button>
                       )}
                       {canCancel && (

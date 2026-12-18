@@ -287,7 +287,7 @@ export default function OperatorProfilePage() {
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label htmlFor="op-fee">Fee ($)</Label>
+                    <Label htmlFor="op-fee">Fee (৳)</Label>
                     <Input
                       id="op-fee"
                       type="number"

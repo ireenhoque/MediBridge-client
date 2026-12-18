@@ -185,6 +185,12 @@ export interface MonthlyAppointmentMetric {
   cancelledAppointments: number;
 }
 
+export interface MonthlyRevenueMetric {
+  month: string;
+  revenue: number;
+  paidPayments: number;
+}
+
 export interface OperatorAnalytics {
   doctorId: string;
   totalRevenue: number;
@@ -192,6 +198,34 @@ export interface OperatorAnalytics {
   averageRating: number;
   reviewCount: number;
   monthlyAppointments: MonthlyAppointmentMetric[];
+  monthlyRevenue: MonthlyRevenueMetric[];
+}
+
+export interface AdminAnalytics {
+  financial: {
+    totalCollected: number;
+    successfulPayments: number;
+    currentMonth: string;
+    currentMonthCollected: number;
+    monthlyRevenue: MonthlyRevenueMetric[];
+  };
+  appointments: {
+    total: number;
+    pending: number;
+    confirmed: number;
+    completed: number;
+    cancelled: number;
+    rejected: number;
+  };
+  doctors: {
+    total: number;
+    verified: number;
+    pending: number;
+    rejected: number;
+  };
+  patients: {
+    total: number;
+  };
 }
 
 export interface ReviewItem {

@@ -4,6 +4,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
+import { formatBDT } from '@/lib/currency';
 import { cn } from '@/lib/utils';
 import type { ConsultationType, DoctorProfile } from '@/types';
 
@@ -125,7 +126,9 @@ export function SpecialistCard({
       <CardFooter className="flex items-center justify-between border-t pt-4">
         <div>
           <p className="text-xs text-muted-foreground">Consultation Fee</p>
-          <p className="text-lg font-bold text-foreground">${specialist.consultationFee}</p>
+          <p className="text-lg font-bold text-foreground">
+            {formatBDT(specialist.consultationFee)}
+          </p>
         </div>
 
         {onViewProfile ? (

@@ -18,6 +18,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { apiFetch, downloadAppointmentInvoice } from '@/lib/api';
+import { formatBDT } from '@/lib/currency';
 import { formatDhakaDateTime } from '@/lib/date';
 import { cn } from '@/lib/utils';
 import type { Appointment, AuthUser, PaymentRecord } from '@/types';
@@ -330,7 +331,7 @@ export default function PatientDashboardPage() {
                         <div>
                           <p className="font-medium text-foreground">{payment.doctorName}</p>
                           <p className="text-xs text-muted-foreground">
-                            {payment.amount} {payment.currency.toUpperCase()} ·{' '}
+                            {formatBDT(payment.amount)} ·{' '}
                             {new Date(payment.createdAt).toLocaleDateString()}
                           </p>
                         </div>

@@ -18,6 +18,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useAuth } from '@/hooks/useAuth';
 import { apiFetch } from '@/lib/api';
+import { formatBDT } from '@/lib/currency';
 import { cn } from '@/lib/utils';
 import type { AiHealthAssistantResponse, AiSuggestedSpecialist } from '@/types';
 
@@ -251,7 +252,7 @@ export default function AiHealthAssistantPage() {
                                 href={`/specialists?specialist=${doc._id}`}
                                 className="rounded-md border bg-muted/40 px-2.5 py-1 hover:border-teal-600/50"
                               >
-                                {doc.fullName} · ${doc.consultationFee}
+                                {doc.fullName} · {formatBDT(doc.consultationFee)}
                               </Link>
                             ))}
                           </div>

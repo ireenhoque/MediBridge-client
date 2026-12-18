@@ -2,16 +2,17 @@
 
 import {
   AlertCircle,
-  Building2,
+  BarChart3,
   CalendarClock,
   CheckCircle2,
+  CreditCard,
   Loader2,
   Plus,
   ShieldCheck,
   Users,
   XCircle,
 } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { DashboardShell } from '@/components/dashboard/DashboardShell';
 import { Badge } from '@/components/ui/badge';
@@ -20,7 +21,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { apiFetch } from '@/lib/api';
+import { formatBDT } from '@/lib/currency';
 import type {
+  AdminAnalytics,
   AdminUserRecord,
   Appointment,
   Department,
@@ -28,6 +31,7 @@ import type {
 } from '@/types';
 
 export default function AdminDashboardPage() {
+  const [analytics, setAnalytics] = useState<AdminAnalytics | null>(null);
   const [doctors, setDoctors] = useState<DoctorProfile[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
@@ -44,13 +48,15 @@ export default function AdminDashboardPage() {
   useEffect(() => {
     let active = true;
     Promise.all([
+      apiFetch<AdminAnalytics>('/api/analytics/admin'),
       apiFetch<DoctorProfile[]>('/api/admin/doctors'),
       apiFetch<Department[]>('/api/admin/departments'),
       apiFetch<Appointment[]>('/api/admin/appointments'),
       apiFetch<AdminUserRecord[]>('/api/users/admin/list'),
     ])
-      .then(([docRes, deptRes, apptRes, userRes]) => {
+      .then(([analyticsRes, docRes, deptRes, apptRes, userRes]) => {
         if (!active) return;
+        setAnalytics(analyticsRes.data ?? null);
         setDoctors(docRes.data ?? []);
         setDepartments(deptRes.data ?? []);
         setAppointments(apptRes.data ?? []);
@@ -122,6 +128,11 @@ export default function AdminDashboardPage() {
     }
   };
 
+  const maxMonthlyRevenue = useMemo(() => {
+    if (!analytics || analytics.financial.monthlyRevenue.length === 0) return 1;
+    return Math.max(1, ...analytics.financial.monthlyRevenue.map((item) => item.revenue));
+  }, [analytics]);
+
   const handleCancelAppointment = async (apptId: string) => {
     try {
       await apiFetch(`/api/appointments/${apptId}/status`, {
@@ -154,55 +165,192 @@ export default function AdminDashboardPage() {
         </div>
       ) : (
         <>
-          {/* Summary Cards */}
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <CardTitle className="text-sm font-medium text-muted-foreground">
-                  Total Users
-                </CardTitle>
-                <Users className="size-4 text-teal-600" />
-              </CardHeader>
-              <CardContent>
-                <p className="text-2xl font-bold">{users.length}</p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <CardTitle className="text-sm font-medium text-muted-foreground">
-                  Pending Doctors
-                </CardTitle>
-                <ShieldCheck className="size-4 text-amber-600" />
-              </CardHeader>
-              <CardContent>
-                <p className="text-2xl font-bold">
-                  {doctors.filter((d) => d.verificationStatus === 'pending').length}
-                </p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <CardTitle className="text-sm font-medium text-muted-foreground">
-                  Departments
-                </CardTitle>
-                <Building2 className="size-4 text-teal-600" />
-              </CardHeader>
-              <CardContent>
-                <p className="text-2xl font-bold">{departments.length}</p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <CardTitle className="text-sm font-medium text-muted-foreground">
-                  Appointments
-                </CardTitle>
-                <CalendarClock className="size-4 text-teal-600" />
-              </CardHeader>
-              <CardContent>
-                <p className="text-2xl font-bold">{appointments.length}</p>
-              </CardContent>
-            </Card>
-          </div>
+          {/* Admin Analytics Overview */}
+          {analytics ? (
+            <>
+              {/* Financial Overview */}
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <Card>
+                  <CardHeader className="flex flex-row items-center justify-between pb-2">
+                    <CardTitle className="text-sm font-medium text-muted-foreground">
+                      Total Collected Consultation Payments
+                    </CardTitle>
+                    <CreditCard className="size-4 text-emerald-600" />
+                  </CardHeader>
+                  <CardContent>
+                    <p className="text-2xl font-bold">
+                      {formatBDT(analytics.financial.totalCollected)}
+                    </p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Successfully paid consultations only. Not a bank payout or profit figure.
+                    </p>
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader className="flex flex-row items-center justify-between pb-2">
+                    <CardTitle className="text-sm font-medium text-muted-foreground">
+                      Successful Payments
+                    </CardTitle>
+                    <CheckCircle2 className="size-4 text-teal-600" />
+                  </CardHeader>
+                  <CardContent>
+                    <p className="text-2xl font-bold">
+                      {analytics.financial.successfulPayments}
+                    </p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Completed consultation payments
+                    </p>
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader className="flex flex-row items-center justify-between pb-2">
+                    <CardTitle className="text-sm font-medium text-muted-foreground">
+                      Monthly Collected Revenue
+                    </CardTitle>
+                    <CalendarClock className="size-4 text-teal-600" />
+                  </CardHeader>
+                  <CardContent>
+                    <p className="text-2xl font-bold">
+                      {formatBDT(analytics.financial.currentMonthCollected)}
+                    </p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {analytics.financial.currentMonth} (Asia/Dhaka)
+                    </p>
+                  </CardContent>
+                </Card>
+              </div>
+
+              {/* Monthly Revenue History */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 text-lg">
+                    <BarChart3 className="size-5 text-emerald-600" />
+                    Monthly Revenue History
+                  </CardTitle>
+                  <CardDescription>
+                    Collected consultation payments grouped by month (Asia/Dhaka)
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {analytics.financial.monthlyRevenue.length === 0 ? (
+                    <div className="rounded-lg border border-dashed bg-muted/20 p-8 text-center text-sm text-muted-foreground">
+                      No collected consultation payments recorded yet.
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {analytics.financial.monthlyRevenue.map((item) => {
+                        const pct = Math.round((item.revenue / maxMonthlyRevenue) * 100);
+                        return (
+                          <div key={item.month} className="space-y-1 text-xs">
+                            <div className="flex items-center justify-between">
+                              <span className="font-medium text-foreground">{item.month}</span>
+                              <span className="text-muted-foreground">
+                                {formatBDT(item.revenue)} · {item.paidPayments} successful
+                                payment(s)
+                              </span>
+                            </div>
+                            <div className="h-2.5 w-full overflow-hidden rounded-full bg-muted">
+                              <div
+                                className="h-full rounded-full bg-emerald-600 transition-all"
+                                style={{ width: `${pct}%` }}
+                              />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              {/* Appointments, Doctors & Patients Overview */}
+              <div className="grid gap-4 md:grid-cols-3">
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2 text-lg">
+                      <CalendarClock className="size-5 text-teal-600" />
+                      Appointment Overview
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="grid grid-cols-2 gap-3 text-sm">
+                    <div>
+                      <p className="text-xs text-muted-foreground">Total Appointments</p>
+                      <p className="text-xl font-bold">{analytics.appointments.total}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Pending</p>
+                      <p className="text-xl font-bold">{analytics.appointments.pending}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Confirmed</p>
+                      <p className="text-xl font-bold">{analytics.appointments.confirmed}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Completed</p>
+                      <p className="text-xl font-bold">{analytics.appointments.completed}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Cancelled</p>
+                      <p className="text-xl font-bold">{analytics.appointments.cancelled}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Rejected</p>
+                      <p className="text-xl font-bold">{analytics.appointments.rejected}</p>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2 text-lg">
+                      <ShieldCheck className="size-5 text-teal-600" />
+                      Doctor Overview
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="grid grid-cols-2 gap-3 text-sm">
+                    <div>
+                      <p className="text-xs text-muted-foreground">Registered Doctors</p>
+                      <p className="text-xl font-bold">{analytics.doctors.total}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Verified</p>
+                      <p className="text-xl font-bold">{analytics.doctors.verified}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Pending Verification</p>
+                      <p className="text-xl font-bold">{analytics.doctors.pending}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Rejected</p>
+                      <p className="text-xl font-bold">{analytics.doctors.rejected}</p>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2 text-lg">
+                      <Users className="size-5 text-teal-600" />
+                      Patient Overview
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <p className="text-xs text-muted-foreground">Total Registered Patients</p>
+                    <p className="text-3xl font-bold">{analytics.patients.total}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Registered patient accounts on MediBridge.
+                    </p>
+                  </CardContent>
+                </Card>
+              </div>
+            </>
+          ) : (
+            <div className="rounded-xl border border-dashed bg-muted/20 p-8 text-center text-sm text-muted-foreground">
+              No analytics data available.
+            </div>
+          )}
 
           {/* Doctor Verification */}
           <Card>
@@ -229,7 +377,8 @@ export default function AdminDashboardPage() {
                         </span>
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        {doc.clinicName}, {doc.location} · Fee: ${doc.consultationFee}
+                        {doc.clinicName}, {doc.location} · Fee:{' '}
+                        {formatBDT(doc.consultationFee)}
                       </p>
                     </div>
                     <div className="flex items-center gap-2">

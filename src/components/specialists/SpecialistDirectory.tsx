@@ -29,6 +29,7 @@ import { Label } from '@/components/ui/label';
 import { useAuth } from '@/hooks/useAuth';
 import { useSavedSpecialists } from '@/hooks/useSavedSpecialists';
 import { apiFetch } from '@/lib/api';
+import { formatBDT } from '@/lib/currency';
 import { formatDhakaDate, formatDhakaTime, getDhakaDateStr } from '@/lib/date';
 import { cn } from '@/lib/utils';
 import type {
@@ -424,7 +425,7 @@ export function SpecialistDirectory() {
 
         <div className="grid grid-cols-2 gap-2">
           <div className="space-y-1.5">
-            <Label htmlFor="spec-min-fee">Min ($)</Label>
+            <Label htmlFor="spec-min-fee">Min (৳)</Label>
             <Input
               id="spec-min-fee"
               type="number"
@@ -438,7 +439,7 @@ export function SpecialistDirectory() {
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="spec-max-fee">Max ($)</Label>
+            <Label htmlFor="spec-max-fee">Max (৳)</Label>
             <Input
               id="spec-max-fee"
               type="number"
@@ -843,7 +844,7 @@ export function SpecialistDirectory() {
                 <div>
                   <p className="text-xs text-muted-foreground">Consultation Fee</p>
                   <p className="text-xl font-bold text-foreground">
-                    ${selectedSpecialist.consultationFee}
+                    {formatBDT(selectedSpecialist.consultationFee)}
                   </p>
                   {selectedSlot && (
                     <p className="text-xs text-teal-600">

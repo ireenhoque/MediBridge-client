@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { apiFetch } from '@/lib/api';
+import { formatBDT } from '@/lib/currency';
 import { cn } from '@/lib/utils';
 import type { PaymentRecord } from '@/types';
 
@@ -92,9 +93,7 @@ function PaymentSuccessContent() {
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Amount</span>
-                <span className="font-medium">
-                  {payment.amount} {payment.currency.toUpperCase()}
-                </span>
+                <span className="font-medium">{formatBDT(payment.amount)}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Status</span>

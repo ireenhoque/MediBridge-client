@@ -6,7 +6,7 @@ import {
   CalendarClock,
   CheckCircle2,
   Clock,
-  DollarSign,
+  CreditCard,
   Star,
   Stethoscope,
 } from 'lucide-react';
@@ -18,6 +18,7 @@ import { buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useAuth } from '@/hooks/useAuth';
 import { apiFetch } from '@/lib/api';
+import { formatBDT } from '@/lib/currency';
 import { formatDhakaDateTime, getDhakaDateStr } from '@/lib/date';
 import { cn } from '@/lib/utils';
 import type {
@@ -31,22 +32,31 @@ export default function OperatorDashboardPage() {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [doctorProfile, setDoctorProfile] = useState<DoctorProfile | null>(null);
   const [analytics, setAnalytics] = useState<OperatorAnalytics | null>(null);
+  const [analyticsError, setAnalyticsError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [todayStr, setTodayStr] = useState('');
 
   useEffect(() => {
     let active = true;
+    const analyticsPromise = apiFetch<OperatorAnalytics>('/api/analytics/operator')
+      .then((res) => ({ data: res.data ?? null, error: null as string | null }))
+      .catch((err: unknown) => ({
+        data: null as OperatorAnalytics | null,
+        error: err instanceof Error ? err.message : 'Unable to load analytics.',
+      }));
+
     Promise.all([
       apiFetch<Appointment[]>('/api/appointments/operator/queue'),
       apiFetch<DoctorProfile>('/api/doctors/me').catch(() => null),
-      apiFetch<OperatorAnalytics>('/api/analytics/operator').catch(() => null),
+      analyticsPromise,
     ])
-      .then(([queueRes, docRes, analyticsRes]) => {
+      .then(([queueRes, docRes, analyticsResult]) => {
         if (!active) return;
         setTodayStr(getDhakaDateStr());
         setAppointments(queueRes.data ?? []);
-        setAnalytics(analyticsRes?.data ?? null);
+        setAnalytics(analyticsResult.data);
+        setAnalyticsError(analyticsResult.error);
         if (docRes?.data) {
           setDoctorProfile(docRes.data);
         }
@@ -92,6 +102,11 @@ export default function OperatorDashboardPage() {
       1,
       ...analytics.monthlyAppointments.map((m) => m.totalAppointments),
     );
+  }, [analytics]);
+
+  const maxMonthlyRevenue = useMemo(() => {
+    if (!analytics || analytics.monthlyRevenue.length === 0) return 1;
+    return Math.max(1, ...analytics.monthlyRevenue.map((m) => m.revenue));
   }, [analytics]);
 
   return (
@@ -161,94 +176,164 @@ export default function OperatorDashboardPage() {
             </Card>
           </div>
 
-          {/* Revenue, Rating & Monthly Appointment Volume Analytics */}
-          <div className="grid gap-4 lg:grid-cols-3">
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between pb-2">
-                  <CardTitle className="text-sm font-medium text-muted-foreground">
-                    Total Paid Revenue
-                  </CardTitle>
-                  <DollarSign className="size-4 text-emerald-600" />
-                </CardHeader>
-                <CardContent>
-                  <p className="text-2xl font-bold">
-                    {analytics ? `$${analytics.totalRevenue.toLocaleString()}` : '$0'}
-                  </p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    From {analytics?.paidPayments ?? 0} verified paid consultation(s)
-                  </p>
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between pb-2">
-                  <CardTitle className="text-sm font-medium text-muted-foreground">
-                    Average Patient Rating
-                  </CardTitle>
-                  <Star className="size-4 text-amber-500" />
-                </CardHeader>
-                <CardContent>
-                  <p className="text-2xl font-bold">
-                    {analytics && analytics.reviewCount > 0
-                      ? analytics.averageRating.toFixed(1)
-                      : 'N/A'}
-                  </p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {analytics?.reviewCount ?? 0} patient review(s)
-                  </p>
-                </CardContent>
-              </Card>
+          {/* Revenue, Rating & Monthly Analytics */}
+          {analyticsError ? (
+            <div className="flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
+              <AlertCircle className="size-4 shrink-0" />
+              <span>{analyticsError}</span>
             </div>
+          ) : (
+            <div className="grid gap-4 lg:grid-cols-3">
+              <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-1">
+                <Card>
+                  <CardHeader className="flex flex-row items-center justify-between pb-2">
+                    <CardTitle className="text-sm font-medium text-muted-foreground">
+                      Total Collected Consultation Revenue
+                    </CardTitle>
+                    <CreditCard className="size-4 text-emerald-600" />
+                  </CardHeader>
+                  <CardContent>
+                    <p className="text-2xl font-bold">
+                      {formatBDT(analytics?.totalRevenue ?? 0)}
+                    </p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      From {analytics?.paidPayments ?? 0} successfully paid consultation(s).
+                      Collected consultation revenue, not bank payouts.
+                    </p>
+                  </CardContent>
+                </Card>
 
-            <Card className="lg:col-span-2">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-lg">
-                  <BarChart3 className="size-5 text-teal-600" />
-                  Monthly Appointment Volume
-                </CardTitle>
-                <CardDescription>
-                  Aggregated monthly bookings for your specialist profile
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                {!analytics ? (
-                  <p className="text-sm text-muted-foreground">
-                    Complete your specialist profile below to enable analytics.
-                  </p>
-                ) : analytics.monthlyAppointments.length === 0 ? (
-                  <div className="rounded-lg border border-dashed bg-muted/20 p-8 text-center text-sm text-muted-foreground">
-                    No appointment volume recorded yet.
-                  </div>
-                ) : (
-                  <div className="space-y-3">
-                    {analytics.monthlyAppointments.map((item) => {
-                      const pct = Math.round(
-                        (item.totalAppointments / maxMonthlyCount) * 100,
-                      );
-                      return (
-                        <div key={item.month} className="space-y-1 text-xs">
-                          <div className="flex items-center justify-between">
-                            <span className="font-medium text-foreground">{item.month}</span>
-                            <span className="text-muted-foreground">
-                              {item.totalAppointments} total · {item.completedAppointments}{' '}
-                              completed · {item.cancelledAppointments} cancelled
-                            </span>
-                          </div>
-                          <div className="h-2.5 w-full overflow-hidden rounded-full bg-muted">
-                            <div
-                              className="h-full rounded-full bg-teal-600 transition-all"
-                              style={{ width: `${pct}%` }}
-                            />
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          </div>
+                <Card>
+                  <CardHeader className="flex flex-row items-center justify-between pb-2">
+                    <CardTitle className="text-sm font-medium text-muted-foreground">
+                      Paid Appointments
+                    </CardTitle>
+                    <CheckCircle2 className="size-4 text-teal-600" />
+                  </CardHeader>
+                  <CardContent>
+                    <p className="text-2xl font-bold">{analytics?.paidPayments ?? 0}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Successfully paid consultations
+                    </p>
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader className="flex flex-row items-center justify-between pb-2">
+                    <CardTitle className="text-sm font-medium text-muted-foreground">
+                      Average Patient Rating
+                    </CardTitle>
+                    <Star className="size-4 text-amber-500" />
+                  </CardHeader>
+                  <CardContent>
+                    <p className="text-2xl font-bold">
+                      {analytics && analytics.reviewCount > 0
+                        ? analytics.averageRating.toFixed(1)
+                        : 'N/A'}
+                    </p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {analytics?.reviewCount ?? 0} patient review(s)
+                    </p>
+                  </CardContent>
+                </Card>
+              </div>
+
+              <div className="grid gap-4 lg:col-span-2">
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2 text-lg">
+                      <BarChart3 className="size-5 text-emerald-600" />
+                      Monthly Revenue History
+                    </CardTitle>
+                    <CardDescription>
+                      Collected consultation revenue grouped by month (Asia/Dhaka)
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    {!analytics ? (
+                      <p className="text-sm text-muted-foreground">
+                        Complete your specialist profile below to enable analytics.
+                      </p>
+                    ) : analytics.monthlyRevenue.length === 0 ? (
+                      <div className="rounded-lg border border-dashed bg-muted/20 p-8 text-center text-sm text-muted-foreground">
+                        No collected consultation revenue recorded yet.
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        {analytics.monthlyRevenue.map((item) => {
+                          const pct = Math.round((item.revenue / maxMonthlyRevenue) * 100);
+                          return (
+                            <div key={item.month} className="space-y-1 text-xs">
+                              <div className="flex items-center justify-between">
+                                <span className="font-medium text-foreground">{item.month}</span>
+                                <span className="text-muted-foreground">
+                                  {formatBDT(item.revenue)} · {item.paidPayments} paid
+                                </span>
+                              </div>
+                              <div className="h-2.5 w-full overflow-hidden rounded-full bg-muted">
+                                <div
+                                  className="h-full rounded-full bg-emerald-600 transition-all"
+                                  style={{ width: `${pct}%` }}
+                                />
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2 text-lg">
+                      <BarChart3 className="size-5 text-teal-600" />
+                      Monthly Appointment Volume
+                    </CardTitle>
+                    <CardDescription>
+                      Aggregated monthly bookings for your specialist profile (Asia/Dhaka)
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    {!analytics ? (
+                      <p className="text-sm text-muted-foreground">
+                        Complete your specialist profile below to enable analytics.
+                      </p>
+                    ) : analytics.monthlyAppointments.length === 0 ? (
+                      <div className="rounded-lg border border-dashed bg-muted/20 p-8 text-center text-sm text-muted-foreground">
+                        No appointment volume recorded yet.
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        {analytics.monthlyAppointments.map((item) => {
+                          const pct = Math.round(
+                            (item.totalAppointments / maxMonthlyCount) * 100,
+                          );
+                          return (
+                            <div key={item.month} className="space-y-1 text-xs">
+                              <div className="flex items-center justify-between">
+                                <span className="font-medium text-foreground">{item.month}</span>
+                                <span className="text-muted-foreground">
+                                  {item.totalAppointments} total · {item.completedAppointments}{' '}
+                                  completed · {item.cancelledAppointments} cancelled
+                                </span>
+                              </div>
+                              <div className="h-2.5 w-full overflow-hidden rounded-full bg-muted">
+                                <div
+                                  className="h-full rounded-full bg-teal-600 transition-all"
+                                  style={{ width: `${pct}%` }}
+                                />
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </div>
+            </div>
+          )}
 
           {/* Upcoming Queue Preview */}
           <Card>
@@ -341,7 +426,7 @@ export default function OperatorDashboardPage() {
               <div>
                 <p className="text-xs text-muted-foreground">Consultation Fee</p>
                 <p className="font-medium text-foreground">
-                  {doctorProfile ? `$${doctorProfile.consultationFee}` : '—'}
+                  {doctorProfile ? formatBDT(doctorProfile.consultationFee) : '—'}
                 </p>
               </div>
             </CardContent>
