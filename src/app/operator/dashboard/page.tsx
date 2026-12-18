@@ -24,6 +24,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuth } from '@/hooks/useAuth';
 import { apiFetch } from '@/lib/api';
+import { formatDhakaDateTime, getDhakaDateStr } from '@/lib/date';
 import { cn } from '@/lib/utils';
 import type {
   Appointment,
@@ -67,7 +68,7 @@ export default function OperatorDashboardPage() {
     ])
       .then(([queueRes, deptRes, docRes, analyticsRes]) => {
         if (!active) return;
-        setTodayStr(new Date().toISOString().slice(0, 10));
+        setTodayStr(getDhakaDateStr());
         setAppointments(queueRes.data ?? []);
         setDepartments(deptRes.data ?? []);
         setAnalytics(analyticsRes?.data ?? null);
@@ -104,7 +105,7 @@ export default function OperatorDashboardPage() {
     const todayCount = todayStr
       ? appointments.filter(
           (a) =>
-            a.slotStart.slice(0, 10) === todayStr &&
+            getDhakaDateStr(a.slotStart) === todayStr &&
             (a.status === 'pending' || a.status === 'confirmed'),
         ).length
       : 0;
@@ -361,7 +362,7 @@ export default function OperatorDashboardPage() {
                     <div>
                       <p className="font-medium text-foreground">{appt.patientName}</p>
                       <p className="text-xs text-muted-foreground">
-                        {new Date(appt.slotStart).toLocaleString()} · {appt.consultationType} ·{' '}
+                        {formatDhakaDateTime(appt.slotStart)} · {appt.consultationType} ·{' '}
                         {appt.symptoms}
                       </p>
                     </div>

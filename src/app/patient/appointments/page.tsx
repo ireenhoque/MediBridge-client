@@ -23,6 +23,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { useAuth } from '@/hooks/useAuth';
 import { apiFetch, downloadAppointmentInvoice } from '@/lib/api';
+import { formatDhakaSlotRange } from '@/lib/date';
 import { cn } from '@/lib/utils';
 import type {
   Appointment,
@@ -223,8 +224,6 @@ export default function PatientAppointmentsPage() {
               appt.status !== 'rejected';
             const existingReview = reviewedByApptId.get(appt._id);
             const canReview = appt.status === 'completed' && !existingReview;
-            const start = new Date(appt.slotStart);
-            const end = new Date(appt.slotEnd);
 
             return (
               <Card key={appt._id}>
@@ -244,9 +243,7 @@ export default function PatientAppointmentsPage() {
                   <div className="flex flex-wrap gap-5">
                     <span className="flex items-center gap-1.5">
                       <CalendarClock className="size-4 text-teal-600" />
-                      {start.toLocaleDateString()} ·{' '}
-                      {start.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} –{' '}
-                      {end.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      {formatDhakaSlotRange(appt.slotStart, appt.slotEnd)}
                     </span>
                     <span className="flex items-center gap-1.5 capitalize">
                       <Video className="size-4 text-teal-600" />

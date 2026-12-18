@@ -38,10 +38,12 @@ export default function AiHealthAssistantPage() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [isSending, setIsSending] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const handleNewConversation = () => {
     setMessages([]);
     setInput('');
+    setErrorMessage(null);
   };
 
   const sendMessage = async () => {
@@ -70,6 +72,7 @@ export default function AiHealthAssistantPage() {
     const historyPayload = firstUserIndex === -1 ? [] : rawHistory.slice(firstUserIndex);
 
     setIsSending(true);
+    setErrorMessage(null);
 
     try {
       const res = await apiFetch<AiHealthAssistantResponse>('/api/ai/health-assistant', {
@@ -81,7 +84,9 @@ export default function AiHealthAssistantPage() {
       });
 
       if (!res.data) {
-        toast.error('Unable to reach AI Health Assistant.');
+        const msg = 'Unable to reach AI Health Assistant.';
+        setErrorMessage(msg);
+        toast.error(msg);
         return;
       }
 
@@ -96,7 +101,9 @@ export default function AiHealthAssistantPage() {
       setMessages((prev) => [...prev, userMsg, aiMsg]);
       setInput('');
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Unable to reach AI Health Assistant.');
+      const msg = err instanceof Error ? err.message : 'Unable to reach AI Health Assistant.';
+      setErrorMessage(msg);
+      toast.error(msg);
     } finally {
       setIsSending(false);
     }
@@ -268,6 +275,16 @@ export default function AiHealthAssistantPage() {
                 </div>
               )}
             </div>
+
+            {errorMessage && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive"
+              >
+                <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+                <span>{errorMessage}</span>
+              </div>
+            )}
 
             {/* Message Input */}
             <form onSubmit={handleSubmit} className="flex flex-col gap-2 sm:flex-row">

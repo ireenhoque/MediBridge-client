@@ -96,6 +96,7 @@ export interface DoctorAvailability {
   timezone: string;
   weeklySchedule: DaySchedule[];
   unavailableDates: string[];
+  updatedAt?: string;
 }
 
 export interface TimeSlot {
@@ -109,7 +110,9 @@ export interface DoctorSlotsResponse {
   date: string;
   timezone: string;
   consultationTypes: Array<'in-person' | 'online'>;
+  availabilityConfigured?: boolean;
   slots: TimeSlot[];
+  bookedSlots?: TimeSlot[];
 }
 
 export type AppointmentStatus =
@@ -141,6 +144,8 @@ export interface Appointment {
   consultationType: 'in-person' | 'online';
   consultationFee: number;
   symptoms: string;
+  contactPhone?: string;
+  medicalHistory?: string;
   status: AppointmentStatus;
   paymentStatus: PaymentStatus;
   consultationNotes?: string;

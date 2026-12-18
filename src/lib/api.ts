@@ -4,6 +4,21 @@ export interface ApiResponse<T> {
   success: boolean;
   data?: T;
   message?: string;
+  errors?: Record<string, string[] | undefined>;
+}
+
+function extractErrorMessage(payload: ApiResponse<unknown>, status: number): string {
+  const base = payload.message ?? `Request failed with status ${status}`;
+  if (!payload.errors || typeof payload.errors !== 'object') {
+    return base;
+  }
+  const details = Object.values(payload.errors)
+    .flat()
+    .filter((msg): msg is string => typeof msg === 'string' && msg.trim().length > 0);
+  if (details.length === 0) {
+    return base;
+  }
+  return `${base} (${details[0]})`;
 }
 
 export async function apiFetch<T>(
@@ -22,7 +37,7 @@ export async function apiFetch<T>(
   const payload = (await response.json()) as ApiResponse<T>;
 
   if (!response.ok) {
-    throw new Error(payload.message ?? `Request failed with status ${response.status}`);
+    throw new Error(extractErrorMessage(payload, response.status));
   }
 
   return payload;

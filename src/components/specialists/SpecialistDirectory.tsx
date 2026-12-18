@@ -29,9 +29,11 @@ import { Label } from '@/components/ui/label';
 import { useAuth } from '@/hooks/useAuth';
 import { useSavedSpecialists } from '@/hooks/useSavedSpecialists';
 import { apiFetch } from '@/lib/api';
+import { formatDhakaDate, formatDhakaTime, getDhakaDateStr } from '@/lib/date';
 import { cn } from '@/lib/utils';
 import type {
   Appointment,
+  CheckoutSessionResponse,
   Department,
   DoctorProfile,
   DoctorSlotsResponse,
@@ -51,7 +53,7 @@ const CONSULTATION_LABELS = {
 } as const;
 
 function getTodayStr(): string {
-  return new Date().toISOString().slice(0, 10);
+  return getDhakaDateStr();
 }
 
 export function SpecialistDirectory() {
@@ -89,7 +91,9 @@ export function SpecialistDirectory() {
   const [slotsError, setSlotsError] = useState<string | null>(null);
   const [selectedSlot, setSelectedSlot] = useState<TimeSlot | null>(null);
   const [consultationType, setConsultationType] = useState<'online' | 'in-person'>('online');
+  const [contactPhone, setContactPhone] = useState('');
   const [symptoms, setSymptoms] = useState('');
+  const [medicalHistory, setMedicalHistory] = useState('');
   const [bookingSubmitting, setBookingSubmitting] = useState(false);
   const [bookingConflict, setBookingConflict] = useState<string | null>(null);
 
@@ -164,6 +168,21 @@ export function SpecialistDirectory() {
     };
   }, [buildQueryString, refreshTick]);
 
+  const openSpecialistModal = useCallback((specialist: DoctorProfile) => {
+    setSelectedSpecialist(specialist);
+    setSlotsLoading(true);
+    setSlotsError(null);
+    setSelectedSlot(null);
+    setBookingConflict(null);
+    setReviewsPage(1);
+    setReviewsLoading(true);
+    setReviews([]);
+    setReviewsStats({
+      averageRating: specialist.averageRating,
+      reviewCount: specialist.reviewCount,
+    });
+  }, []);
+
   // Open specialist modal if ?specialist=<id> is provided
   const specialistIdParam = searchParams.get('specialist');
   useEffect(() => {
@@ -172,14 +191,14 @@ export function SpecialistDirectory() {
     apiFetch<DoctorProfile>(`/api/doctors/${specialistIdParam}`)
       .then((res) => {
         if (active && res.data) {
-          setSelectedSpecialist(res.data);
+          openSpecialistModal(res.data);
         }
       })
       .catch(() => undefined);
     return () => {
       active = false;
     };
-  }, [specialistIdParam]);
+  }, [specialistIdParam, openSpecialistModal]);
 
   // Fetch 30-min slots whenever selectedSpecialist or bookingDate changes
   useEffect(() => {
@@ -241,21 +260,6 @@ export function SpecialistDirectory() {
     };
   }, [selectedSpecialist, reviewsPage]);
 
-  const openSpecialistModal = (specialist: DoctorProfile) => {
-    setSelectedSpecialist(specialist);
-    setSlotsLoading(true);
-    setSlotsError(null);
-    setSelectedSlot(null);
-    setBookingConflict(null);
-    setReviewsPage(1);
-    setReviewsLoading(true);
-    setReviews([]);
-    setReviewsStats({
-      averageRating: specialist.averageRating,
-      reviewCount: specialist.reviewCount,
-    });
-  };
-
   const handleRetry = () => {
     setIsLoading(true);
     setError(null);
@@ -275,13 +279,19 @@ export function SpecialistDirectory() {
 
   const handleBookAppointment = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!selectedSpecialist || !selectedSlot) {
-      toast.error('Please select an available 30-minute slot.');
+    if (!selectedSpecialist) return;
+
+    if (!selectedSlot) {
+      const msg = 'Please select an available 30-minute consultation slot first.';
+      setBookingConflict(msg);
+      toast.error(msg);
       return;
     }
 
     if (symptoms.trim().length < 5) {
-      toast.error('Please describe your symptoms (at least 5 characters).');
+      const msg = 'Please describe your symptoms or reason for visit (at least 5 characters).';
+      setBookingConflict(msg);
+      toast.error(msg);
       return;
     }
 
@@ -289,19 +299,43 @@ export function SpecialistDirectory() {
     setBookingConflict(null);
 
     try {
-      await apiFetch<Appointment>('/api/appointments', {
+      const apptRes = await apiFetch<Appointment>('/api/appointments', {
         method: 'POST',
         body: JSON.stringify({
           doctorId: selectedSpecialist._id,
           slotStart: selectedSlot.startTime,
           consultationType,
           symptoms: symptoms.trim(),
+          ...(contactPhone.trim() ? { contactPhone: contactPhone.trim() } : {}),
+          ...(medicalHistory.trim() ? { medicalHistory: medicalHistory.trim() } : {}),
         }),
       });
 
+      const createdId = apptRes.data?._id;
+      if (createdId) {
+        try {
+          const checkoutRes = await apiFetch<CheckoutSessionResponse>(
+            '/api/payments/checkout-session',
+            {
+              method: 'POST',
+              body: JSON.stringify({ appointmentId: createdId }),
+            },
+          );
+          if (checkoutRes.data?.checkoutUrl) {
+            toast.success('Appointment reserved! Redirecting to Stripe payment...');
+            window.location.href = checkoutRes.data.checkoutUrl;
+            return;
+          }
+        } catch {
+          // Stripe may be unconfigured in local dev; fall back to Appointments page
+        }
+      }
+
       toast.success('Appointment booked! Status is pending confirmation.');
       setSelectedSpecialist(null);
+      setContactPhone('');
       setSymptoms('');
+      setMedicalHistory('');
       setSelectedSlot(null);
       router.push('/patient/appointments');
     } catch (err) {
@@ -540,12 +574,12 @@ export function SpecialistDirectory() {
       {/* Specialist Profile & Slot Booking Modal */}
       {selectedSpecialist && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-4"
+          className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 p-4 sm:items-center"
           role="dialog"
           aria-modal="true"
           aria-labelledby="specialist-modal-title"
         >
-          <div className="my-8 w-full max-w-2xl rounded-xl border bg-background p-6 shadow-xl">
+          <div className="my-4 max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border bg-background p-6 shadow-xl">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <Badge
@@ -633,7 +667,12 @@ export function SpecialistDirectory() {
                     type="date"
                     min={getTodayStr()}
                     value={bookingDate}
-                    onChange={(e) => setBookingDate(e.target.value)}
+                    onChange={(e) => {
+                      setBookingDate(e.target.value);
+                      setSelectedSlot(null);
+                      setSlotsLoading(true);
+                      setBookingConflict(null);
+                    }}
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -674,52 +713,127 @@ export function SpecialistDirectory() {
                     Loading available slots...
                   </div>
                 ) : slotsError ? (
-                  <p className="text-xs text-destructive">{slotsError}</p>
-                ) : !slotsData || slotsData.slots.length === 0 ? (
+                  <div
+                    role="alert"
+                    className="flex items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive"
+                  >
+                    <span>{slotsError}</span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      onClick={() => {
+                        setSlotsLoading(true);
+                        setSlotsError(null);
+                        apiFetch<DoctorSlotsResponse>(
+                          `/api/slots/doctor/${selectedSpecialist._id}?date=${bookingDate}`,
+                        )
+                          .then((res) => setSlotsData(res.data ?? null))
+                          .catch((err) =>
+                            setSlotsError(
+                              err instanceof Error ? err.message : 'Unable to load slots.',
+                            ),
+                          )
+                          .finally(() => setSlotsLoading(false));
+                      }}
+                    >
+                      Retry
+                    </Button>
+                  </div>
+                ) : slotsData?.availabilityConfigured === false ? (
+                  <p className="rounded-lg border border-dashed border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-900 dark:text-amber-200">
+                    This specialist has not configured their weekly availability schedule yet.
+                  </p>
+                ) : !slotsData ||
+                  (slotsData.slots.length === 0 && (slotsData.bookedSlots?.length ?? 0) === 0) ? (
                   <p className="rounded-lg border border-dashed p-3 text-xs text-muted-foreground">
-                    No available 30-minute slots for {bookingDate}. Try another date.
+                    No available 30-minute slots for {bookingDate} (outside working hours,
+                    unavailable date, or past time). Try another date.
                   </p>
                 ) : (
-                  <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-                    {slotsData.slots.map((slot) => {
-                      const active = selectedSlot?.startTime === slot.startTime;
-                      return (
-                        <button
-                          key={slot.startTime}
-                          type="button"
-                          onClick={() => {
-                            setSelectedSlot(slot);
-                            setBookingConflict(null);
-                          }}
-                          className={cn(
-                            'rounded-md border px-2.5 py-2 text-xs font-medium transition-colors',
-                            active
-                              ? 'border-teal-600 bg-teal-600 text-white'
-                              : 'border-border hover:border-teal-600/50 hover:bg-muted',
-                          )}
-                        >
-                          {slot.label}
-                        </button>
-                      );
-                    })}
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
+                    {[
+                      ...slotsData.slots.map((s) => ({ ...s, isBooked: false })),
+                      ...(slotsData.bookedSlots ?? []).map((s) => ({ ...s, isBooked: true })),
+                    ]
+                      .sort(
+                        (a, b) =>
+                          new Date(a.startTime).getTime() - new Date(b.startTime).getTime(),
+                      )
+                      .map((slot) => {
+                        const active = !slot.isBooked && selectedSlot?.startTime === slot.startTime;
+                        return (
+                          <button
+                            key={slot.startTime}
+                            type="button"
+                            disabled={slot.isBooked}
+                            onClick={() => {
+                              setSelectedSlot(slot);
+                              setBookingConflict(null);
+                            }}
+                            className={cn(
+                              'rounded-md border px-2.5 py-2 text-xs font-medium transition-colors',
+                              slot.isBooked
+                                ? 'cursor-not-allowed border-border/60 bg-muted/50 text-muted-foreground line-through opacity-60'
+                                : active
+                                  ? 'border-teal-600 bg-teal-600 text-white'
+                                  : 'border-border hover:border-teal-600/50 hover:bg-muted',
+                            )}
+                          >
+                            {formatDhakaTime(slot.startTime)} – {formatDhakaTime(slot.endTime)}
+                            {slot.isBooked ? ' (Booked)' : ''}
+                          </button>
+                        );
+                      })}
                   </div>
                 )}
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="booking-symptoms">Symptoms / Reason for Visit</Label>
+                <Label htmlFor="booking-phone">Contact Phone (optional)</Label>
+                <Input
+                  id="booking-phone"
+                  type="tel"
+                  value={contactPhone}
+                  onChange={(e) => setContactPhone(e.target.value)}
+                  placeholder="e.g. +880 1700-000000"
+                  maxLength={30}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="booking-symptoms">Symptoms / Reason for Visit *</Label>
                 <textarea
                   id="booking-symptoms"
                   rows={3}
                   value={symptoms}
-                  onChange={(e) => setSymptoms(e.target.value)}
+                  onChange={(e) => {
+                    setSymptoms(e.target.value);
+                    if (bookingConflict) setBookingConflict(null);
+                  }}
                   placeholder="Briefly describe your symptoms or reason for consultation..."
                   className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
                 />
               </div>
 
+              <div className="space-y-1.5">
+                <Label htmlFor="booking-history">Relevant Medical History (optional)</Label>
+                <textarea
+                  id="booking-history"
+                  rows={2}
+                  value={medicalHistory}
+                  onChange={(e) => setMedicalHistory(e.target.value)}
+                  placeholder="Allergies, ongoing medications, or past conditions (optional)..."
+                  maxLength={1000}
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                />
+              </div>
+
               {bookingConflict && (
-                <div className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
+                <div
+                  role="alert"
+                  className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive"
+                >
                   <AlertCircle className="mt-0.5 size-4 shrink-0" />
                   <span>{bookingConflict}</span>
                 </div>
@@ -731,6 +845,13 @@ export function SpecialistDirectory() {
                   <p className="text-xl font-bold text-foreground">
                     ${selectedSpecialist.consultationFee}
                   </p>
+                  {selectedSlot && (
+                    <p className="text-xs text-teal-600">
+                      Selected: {formatDhakaDate(selectedSlot.startTime)} ·{' '}
+                      {formatDhakaTime(selectedSlot.startTime)} –{' '}
+                      {formatDhakaTime(selectedSlot.endTime)} (BST)
+                    </p>
+                  )}
                 </div>
 
                 {!user ? (
@@ -750,16 +871,16 @@ export function SpecialistDirectory() {
                 ) : (
                   <Button
                     type="submit"
-                    disabled={bookingSubmitting || !selectedSlot}
+                    disabled={bookingSubmitting}
                     className="bg-teal-600 text-white hover:bg-teal-700"
                   >
                     {bookingSubmitting ? (
                       <>
                         <Loader2 className="mr-2 size-4 animate-spin" />
-                        Booking...
+                        Confirming...
                       </>
                     ) : (
-                      'Confirm Appointment'
+                      'Confirm & Proceed to Payment'
                     )}
                   </Button>
                 )}

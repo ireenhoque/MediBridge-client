@@ -22,6 +22,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuth } from '@/hooks/useAuth';
 import { apiFetch } from '@/lib/api';
+import { formatDhakaSlotRange } from '@/lib/date';
 import { cn } from '@/lib/utils';
 import type { Appointment, AppointmentStatus } from '@/types';
 
@@ -171,8 +172,6 @@ export default function OperatorQueuePage() {
       ) : (
         <div className="space-y-4">
           {appointments.map((appt) => {
-            const start = new Date(appt.slotStart);
-            const end = new Date(appt.slotEnd);
             const busy = updatingId === appt._id;
 
             return (
@@ -191,9 +190,7 @@ export default function OperatorQueuePage() {
                   <div className="flex flex-wrap gap-5">
                     <span className="flex items-center gap-1.5">
                       <CalendarClock className="size-4 text-teal-600" />
-                      {start.toLocaleDateString()} ·{' '}
-                      {start.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} –{' '}
-                      {end.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      {formatDhakaSlotRange(appt.slotStart, appt.slotEnd)}
                     </span>
                     <span className="flex items-center gap-1.5 capitalize">
                       <Video className="size-4 text-teal-600" />

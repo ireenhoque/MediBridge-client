@@ -23,6 +23,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuth } from '@/hooks/useAuth';
 import { apiFetch, downloadAppointmentInvoice } from '@/lib/api';
+import { formatDhakaDateTime } from '@/lib/date';
 import { cn } from '@/lib/utils';
 import type { Appointment, AuthUser, PaymentRecord } from '@/types';
 
@@ -239,7 +240,7 @@ export default function PatientDashboardPage() {
                       <div>
                         <p className="font-medium text-foreground">{appt.doctorName}</p>
                         <p className="text-xs text-muted-foreground">
-                          {new Date(appt.slotStart).toLocaleString()} · {appt.consultationType}
+                          {formatDhakaDateTime(appt.slotStart)} · {appt.consultationType}
                         </p>
                       </div>
                       <Badge variant="secondary" className="capitalize">
@@ -272,7 +273,7 @@ export default function PatientDashboardPage() {
                         </Badge>
                       </div>
                       <p className="text-xs text-muted-foreground">
-                        {new Date(appt.slotStart).toLocaleString()}
+                        {formatDhakaDateTime(appt.slotStart)}
                       </p>
                       {appt.consultationNotes && (
                         <p className="text-xs text-teal-700 dark:text-teal-300">
