@@ -8,7 +8,9 @@ import { Button } from '@/components/ui/button';
 import { uploadProfileImage } from '@/lib/api';
 
 const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
+// Matches the backend limit, kept below Vercel's ~4.5 MB request-body limit.
+const MAX_IMAGE_BYTES = 4 * 1024 * 1024; // 4 MB
+const MAX_IMAGE_SIZE_LABEL = '4 MB';
 
 interface ProfileImageUploaderProps {
   currentImageUrl?: string | null;
@@ -54,7 +56,7 @@ export function ProfileImageUploader({
     }
 
     if (file.size > MAX_IMAGE_BYTES) {
-      toast.error('Image file size must not exceed 5 MB.');
+      toast.error(`Image file size must not exceed ${MAX_IMAGE_SIZE_LABEL}.`);
       e.target.value = '';
       return;
     }
@@ -115,7 +117,7 @@ export function ProfileImageUploader({
           <p className="text-xs text-muted-foreground">
             {selectedFile
               ? `Selected: ${selectedFile.name}`
-              : 'JPEG, PNG, or WebP up to 5 MB.'}
+              : `JPEG, PNG, or WebP up to ${MAX_IMAGE_SIZE_LABEL}.`}
           </p>
         </div>
       </div>

@@ -96,10 +96,18 @@ export async function uploadProfileImage(file: File): Promise<string> {
     body: file,
   });
 
-  const payload = (await response.json()) as ApiResponse<{ imageUrl: string }>;
+  let payload: ApiResponse<{ imageUrl: string }> | null = null;
+  try {
+    payload = (await response.json()) as ApiResponse<{ imageUrl: string }>;
+  } catch {
+    // Platform-level errors (for example a proxy 413) may not return JSON.
+  }
 
-  if (!response.ok || !payload.data?.imageUrl) {
-    throw new Error(payload.message ?? `Upload failed with status ${response.status}`);
+  if (!response.ok || !payload?.data?.imageUrl) {
+    if (response.status === 413) {
+      throw new Error('Image file size must not exceed 4 MB.');
+    }
+    throw new Error(payload?.message ?? `Upload failed with status ${response.status}`);
   }
 
   return payload.data.imageUrl;
