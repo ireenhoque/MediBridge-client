@@ -8,36 +8,26 @@ import {
   CreditCard,
   Download,
   Loader2,
-  Save,
   XCircle,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { DashboardShell } from '@/components/dashboard/DashboardShell';
-import { ProfileImageUploader } from '@/components/shared/ProfileImageUploader';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { useAuth } from '@/hooks/useAuth';
 import { apiFetch, downloadAppointmentInvoice } from '@/lib/api';
 import { formatDhakaDateTime } from '@/lib/date';
 import { cn } from '@/lib/utils';
 import type { Appointment, AuthUser, PaymentRecord } from '@/types';
 
 export default function PatientDashboardPage() {
-  const { refetch: refetchSession } = useAuth();
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
   const [profile, setProfile] = useState<AuthUser | null>(null);
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [bio, setBio] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [downloadingInvoiceId, setDownloadingInvoiceId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -53,9 +43,6 @@ export default function PatientDashboardPage() {
         setPayments(payRes.data ?? []);
         if (meRes.data) {
           setProfile(meRes.data);
-          setName(meRes.data.name ?? '');
-          setPhone(meRes.data.phone ?? '');
-          setBio(meRes.data.bio ?? '');
         }
         setError(null);
       })
@@ -100,25 +87,6 @@ export default function PatientDashboardPage() {
         .slice(0, 3),
     [appointments],
   );
-
-  const handleSaveProfile = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    setIsSavingProfile(true);
-    try {
-      const res = await apiFetch<AuthUser>('/api/users/profile', {
-        method: 'PATCH',
-        body: JSON.stringify({ name, phone, bio }),
-      });
-      if (res.data) {
-        setProfile(res.data);
-      }
-      toast.success('Profile updated.');
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to update profile.');
-    } finally {
-      setIsSavingProfile(false);
-    }
-  };
 
   const appointmentStatusById = useMemo(() => {
     const map = new Map<string, Appointment['status']>();
@@ -287,67 +255,39 @@ export default function PatientDashboardPage() {
             </Card>
           </div>
 
-          {/* Profile & Payment History Placeholder */}
+          {/* Profile Summary & Payment History */}
           <div className="grid gap-6 lg:grid-cols-2">
             <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">Patient Profile</CardTitle>
-                <CardDescription>
-                  Update your contact details and brief medical notes ({profile?.email})
-                </CardDescription>
+              <CardHeader className="flex flex-row items-center justify-between">
+                <div>
+                  <CardTitle className="text-lg">Patient Profile</CardTitle>
+                  <CardDescription>{profile?.email}</CardDescription>
+                </div>
+                <Link
+                  href="/patient/profile"
+                  className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}
+                >
+                  Edit Profile
+                </Link>
               </CardHeader>
-              <CardContent>
-                <ProfileImageUploader
-                  currentImageUrl={profile?.image}
-                  displayName={name || profile?.name || 'Patient'}
-                  onUploaded={async (imageUrl) => {
-                    setProfile((prev) => (prev ? { ...prev, image: imageUrl } : prev));
-                    await refetchSession();
-                  }}
-                />
-                <form onSubmit={handleSaveProfile} className="space-y-4">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="p-name">Full Name</Label>
-                    <Input
-                      id="p-name"
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      required
-                    />
+              <CardContent className="space-y-3 text-sm">
+                <div className="flex items-center gap-3">
+                  <div className="min-w-0">
+                    <p className="font-medium text-foreground">{profile?.name}</p>
+                    <p className="text-xs text-muted-foreground">
+                      Phone: {profile?.phone || 'Not provided'}
+                    </p>
                   </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="p-phone">Phone Number</Label>
-                    <Input
-                      id="p-phone"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      placeholder="+880..."
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="p-bio">Medical Notes / Allergies</Label>
-                    <textarea
-                      id="p-bio"
-                      rows={3}
-                      value={bio}
-                      onChange={(e) => setBio(e.target.value)}
-                      placeholder="Optional allergies or chronic conditions..."
-                      className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                    />
-                  </div>
-                  <Button
-                    type="submit"
-                    disabled={isSavingProfile}
-                    className="bg-teal-600 text-white hover:bg-teal-700"
-                  >
-                    {isSavingProfile ? (
-                      <Loader2 className="mr-2 size-4 animate-spin" />
-                    ) : (
-                      <Save className="mr-2 size-4" />
-                    )}
-                    Save Profile
-                  </Button>
-                </form>
+                </div>
+                {profile?.bio && (
+                  <p className="rounded-md bg-muted/40 p-2.5 text-xs text-muted-foreground">
+                    {profile.bio}
+                  </p>
+                )}
+                <p className="text-xs text-muted-foreground">
+                  Manage your profile photo, contact number, and medical notes on your dedicated
+                  Profile page.
+                </p>
               </CardContent>
             </Card>
 

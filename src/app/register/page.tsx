@@ -1,7 +1,14 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { HeartPulse, Loader2, Stethoscope, UserCheck } from 'lucide-react';
+import {
+  Eye,
+  EyeOff,
+  HeartPulse,
+  Loader2,
+  Stethoscope,
+  UserCheck,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -26,6 +33,7 @@ import { cn } from '@/lib/utils';
 export default function RegisterPage() {
   const router = useRouter();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   const {
     register,
@@ -68,7 +76,7 @@ export default function RegisterPage() {
         } else {
           toast.success('Patient account created! Welcome to MediBridge.');
         }
-        router.push('/');
+        router.push(`/${values.role}/dashboard`);
         router.refresh();
       }
     } catch {
@@ -171,13 +179,25 @@ export default function RegisterPage() {
 
             <div className="space-y-1.5">
               <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                type="password"
-                placeholder="Min 6 chars, 1 uppercase, 1 lowercase"
-                autoComplete="new-password"
-                {...register('password')}
-              />
+              <div className="relative">
+                <Input
+                  id="password"
+                  type={showPassword ? 'text' : 'password'}
+                  placeholder="Min 6 chars, 1 uppercase, 1 lowercase"
+                  autoComplete="new-password"
+                  className="pr-10"
+                  {...register('password')}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  aria-pressed={showPassword}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                </button>
+              </div>
               <p className="text-[11px] text-muted-foreground">
                 Must be at least 6 characters with 1 uppercase and 1 lowercase letter.
               </p>

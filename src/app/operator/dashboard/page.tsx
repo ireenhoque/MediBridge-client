@@ -7,85 +7,48 @@ import {
   CheckCircle2,
   Clock,
   DollarSign,
-  Loader2,
-  Save,
   Star,
   Stethoscope,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { toast } from 'sonner';
+import { useEffect, useMemo, useState } from 'react';
 import { DashboardShell } from '@/components/dashboard/DashboardShell';
-import { ProfileImageUploader } from '@/components/shared/ProfileImageUploader';
 import { Badge } from '@/components/ui/badge';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { useAuth } from '@/hooks/useAuth';
 import { apiFetch } from '@/lib/api';
 import { formatDhakaDateTime, getDhakaDateStr } from '@/lib/date';
 import { cn } from '@/lib/utils';
 import type {
   Appointment,
-  ConsultationType,
-  Department,
   DoctorProfile,
   OperatorAnalytics,
 } from '@/types';
 
 export default function OperatorDashboardPage() {
-  const { user: authUser, refetch: refetchSession } = useAuth();
+  const { user: authUser } = useAuth();
   const [appointments, setAppointments] = useState<Appointment[]>([]);
-  const [departments, setDepartments] = useState<Department[]>([]);
   const [doctorProfile, setDoctorProfile] = useState<DoctorProfile | null>(null);
   const [analytics, setAnalytics] = useState<OperatorAnalytics | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [todayStr, setTodayStr] = useState('');
-
-  // Doctor profile form state
-  const [fullName, setFullName] = useState('');
-  const [departmentSlug, setDepartmentSlug] = useState('cardiology');
-  const [specialty, setSpecialty] = useState('');
-  const [qualifications, setQualifications] = useState('');
-  const [experienceYears, setExperienceYears] = useState('5');
-  const [registrationNumber, setRegistrationNumber] = useState('');
-  const [consultationFee, setConsultationFee] = useState('50');
-  const [location, setLocation] = useState('');
-  const [clinicName, setClinicName] = useState('');
-  const [bio, setBio] = useState('');
-  const [consultationType, setConsultationType] = useState<Exclude<ConsultationType, never>>('both');
 
   useEffect(() => {
     let active = true;
     Promise.all([
       apiFetch<Appointment[]>('/api/appointments/operator/queue'),
-      apiFetch<Department[]>('/api/departments'),
       apiFetch<DoctorProfile>('/api/doctors/me').catch(() => null),
       apiFetch<OperatorAnalytics>('/api/analytics/operator').catch(() => null),
     ])
-      .then(([queueRes, deptRes, docRes, analyticsRes]) => {
+      .then(([queueRes, docRes, analyticsRes]) => {
         if (!active) return;
         setTodayStr(getDhakaDateStr());
         setAppointments(queueRes.data ?? []);
-        setDepartments(deptRes.data ?? []);
         setAnalytics(analyticsRes?.data ?? null);
         if (docRes?.data) {
-          const d = docRes.data;
-          setDoctorProfile(d);
-          setFullName(d.fullName);
-          setDepartmentSlug(d.departmentSlug);
-          setSpecialty(d.specialty);
-          setQualifications(d.qualifications);
-          setExperienceYears(String(d.experienceYears));
-          setRegistrationNumber(d.registrationNumber);
-          setConsultationFee(String(d.consultationFee));
-          setLocation(d.location);
-          setClinicName(d.clinicName);
-          setBio(d.bio);
-          setConsultationType(d.consultationType);
+          setDoctorProfile(docRes.data);
         }
         setError(null);
       })
@@ -130,40 +93,6 @@ export default function OperatorDashboardPage() {
       ...analytics.monthlyAppointments.map((m) => m.totalAppointments),
     );
   }, [analytics]);
-
-  const handleSaveDoctorProfile = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    setIsSavingProfile(true);
-    try {
-      const res = await apiFetch<DoctorProfile>('/api/doctors/me', {
-        method: 'PUT',
-        body: JSON.stringify({
-          fullName,
-          ...(doctorProfile?.profileImage ? { profileImage: doctorProfile.profileImage } : {}),
-          departmentSlug,
-          specialty,
-          qualifications,
-          experienceYears: Number(experienceYears),
-          registrationNumber,
-          consultationFee: Number(consultationFee),
-          location,
-          clinicName,
-          bio,
-          languages: ['English'],
-          consultationType,
-          isActive: true,
-        }),
-      });
-      if (res.data) {
-        setDoctorProfile(res.data);
-      }
-      toast.success('Specialist profile saved.');
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to save specialist profile.');
-    } finally {
-      setIsSavingProfile(false);
-    }
-  };
 
   return (
     <DashboardShell
@@ -375,168 +304,46 @@ export default function OperatorDashboardPage() {
             </CardContent>
           </Card>
 
-          {/* Specialist Profile Form */}
+          {/* Specialist Profile Summary */}
           <Card>
             <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
               <div>
                 <CardTitle className="text-lg">Specialist Profile & Credentials</CardTitle>
                 <CardDescription>
-                  Submit your credentials for admin verification before accepting public bookings.
+                  View or update your clinical profile, photo, and consultation fee.
                 </CardDescription>
               </div>
-              <Badge
-                variant="outline"
-                className="capitalize"
-              >
-                Verification: {doctorProfile?.verificationStatus ?? 'Not created'}
-              </Badge>
+              <div className="flex items-center gap-2">
+                <Badge variant="outline" className="capitalize">
+                  Verification: {doctorProfile?.verificationStatus ?? 'Not created'}
+                </Badge>
+                <Link
+                  href="/operator/profile"
+                  className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}
+                >
+                  Manage Profile
+                </Link>
+              </div>
             </CardHeader>
-            <CardContent>
-              <ProfileImageUploader
-                currentImageUrl={doctorProfile?.profileImage ?? authUser?.image}
-                displayName={fullName || authUser?.name || 'Specialist'}
-                onUploaded={async (imageUrl) => {
-                  setDoctorProfile((prev) =>
-                    prev ? { ...prev, profileImage: imageUrl } : prev,
-                  );
-                  await refetchSession();
-                }}
-              />
-              <form onSubmit={handleSaveDoctorProfile} className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label htmlFor="doc-name">Full Name</Label>
-                  <Input
-                    id="doc-name"
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    required
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="doc-dept">Department</Label>
-                  <select
-                    id="doc-dept"
-                    value={departmentSlug}
-                    onChange={(e) => setDepartmentSlug(e.target.value)}
-                    className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-                  >
-                    {departments.map((d) => (
-                      <option key={d._id} value={d.slug}>
-                        {d.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="doc-spec">Specialty Title</Label>
-                  <Input
-                    id="doc-spec"
-                    value={specialty}
-                    onChange={(e) => setSpecialty(e.target.value)}
-                    placeholder="e.g., Interventional Cardiology"
-                    required
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="doc-qual">Qualifications</Label>
-                  <Input
-                    id="doc-qual"
-                    value={qualifications}
-                    onChange={(e) => setQualifications(e.target.value)}
-                    placeholder="MBBS, MD"
-                    required
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="doc-reg">Registration / License Number</Label>
-                  <Input
-                    id="doc-reg"
-                    value={registrationNumber}
-                    onChange={(e) => setRegistrationNumber(e.target.value)}
-                    required
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="doc-exp">Experience (yrs)</Label>
-                    <Input
-                      id="doc-exp"
-                      type="number"
-                      min={0}
-                      value={experienceYears}
-                      onChange={(e) => setExperienceYears(e.target.value)}
-                      required
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="doc-fee">Fee ($)</Label>
-                    <Input
-                      id="doc-fee"
-                      type="number"
-                      min={0}
-                      value={consultationFee}
-                      onChange={(e) => setConsultationFee(e.target.value)}
-                      required
-                    />
-                  </div>
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="doc-loc">City / Location</Label>
-                  <Input
-                    id="doc-loc"
-                    value={location}
-                    onChange={(e) => setLocation(e.target.value)}
-                    required
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="doc-clinic">Clinic / Hospital Name</Label>
-                  <Input
-                    id="doc-clinic"
-                    value={clinicName}
-                    onChange={(e) => setClinicName(e.target.value)}
-                    required
-                  />
-                </div>
-                <div className="space-y-1.5 sm:col-span-2">
-                  <Label htmlFor="doc-mode">Consultation Mode</Label>
-                  <select
-                    id="doc-mode"
-                    value={consultationType}
-                    onChange={(e) => setConsultationType(e.target.value as ConsultationType)}
-                    className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-                  >
-                    <option value="both">Online & In-Person</option>
-                    <option value="online">Online Only</option>
-                    <option value="in-person">In-Person Only</option>
-                  </select>
-                </div>
-                <div className="space-y-1.5 sm:col-span-2">
-                  <Label htmlFor="doc-bio">Professional Bio</Label>
-                  <textarea
-                    id="doc-bio"
-                    rows={3}
-                    value={bio}
-                    onChange={(e) => setBio(e.target.value)}
-                    required
-                    className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                  />
-                </div>
-                <div className="sm:col-span-2">
-                  <Button
-                    type="submit"
-                    disabled={isSavingProfile}
-                    className="bg-teal-600 text-white hover:bg-teal-700"
-                  >
-                    {isSavingProfile ? (
-                      <Loader2 className="mr-2 size-4 animate-spin" />
-                    ) : (
-                      <Save className="mr-2 size-4" />
-                    )}
-                    Save Specialist Profile
-                  </Button>
-                </div>
-              </form>
+            <CardContent className="grid gap-3 text-sm sm:grid-cols-3">
+              <div>
+                <p className="text-xs text-muted-foreground">Specialist</p>
+                <p className="font-medium text-foreground">
+                  {doctorProfile?.fullName ?? authUser?.name}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Specialty</p>
+                <p className="font-medium text-foreground">
+                  {doctorProfile?.specialty || 'Not configured'}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Consultation Fee</p>
+                <p className="font-medium text-foreground">
+                  {doctorProfile ? `$${doctorProfile.consultationFee}` : '—'}
+                </p>
+              </div>
             </CardContent>
           </Card>
         </>

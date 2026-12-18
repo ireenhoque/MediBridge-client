@@ -8,6 +8,7 @@ import {
   Loader2,
   ShieldCheck,
   Stethoscope,
+  User,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -29,14 +30,17 @@ const ROLE_NAV_ITEMS: Record<UserRole, NavItem[]> = {
     { href: '/patient/appointments', label: 'My Appointments', icon: CalendarClock },
     { href: '/patient/saved', label: 'Saved Specialists', icon: Heart },
     { href: '/specialists', label: 'Find Specialists', icon: Stethoscope },
+    { href: '/patient/profile', label: 'Profile', icon: User },
   ],
   operator: [
     { href: '/operator/dashboard', label: 'Overview', icon: LayoutDashboard },
     { href: '/operator/queue', label: 'Patient Queue', icon: CalendarClock },
     { href: '/operator/availability', label: 'Availability', icon: Clock },
+    { href: '/operator/profile', label: 'Profile', icon: User },
   ],
   admin: [
     { href: '/admin/dashboard', label: 'Admin Console', icon: ShieldCheck },
+    { href: '/admin/profile', label: 'Profile', icon: User },
   ],
 };
 

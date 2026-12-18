@@ -8,11 +8,13 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  User,
   X,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { ThemeToggle } from '@/components/shared/ThemeToggle';
 import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
 import {
@@ -78,7 +80,8 @@ export function Navbar() {
           ))}
         </nav>
 
-        <div className="hidden items-center gap-3 md:flex">
+        <div className="hidden items-center gap-2.5 md:flex">
+          <ThemeToggle />
           {isLoading ? (
             <div className="h-9 w-32 animate-pulse rounded-lg bg-muted" />
           ) : user ? (
@@ -109,6 +112,15 @@ export function Navbar() {
                   >
                     <LayoutDashboard className="size-4" />
                     <span>Dashboard</span>
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem>
+                  <Link
+                    href={`/${user.role}/profile`}
+                    className="flex w-full items-center gap-2"
+                  >
+                    <User className="size-4" />
+                    <span>Profile</span>
                   </Link>
                 </DropdownMenuItem>
                 {user.role === 'patient' && (
@@ -176,14 +188,17 @@ export function Navbar() {
           )}
         </div>
 
-        <button
-          type="button"
-          className="inline-flex size-9 items-center justify-center rounded-lg border md:hidden"
-          onClick={() => setMobileOpen((prev) => !prev)}
-          aria-label="Toggle navigation menu"
-        >
-          {mobileOpen ? <X className="size-5" /> : <Menu className="size-5" />}
-        </button>
+        <div className="flex items-center gap-2 md:hidden">
+          <ThemeToggle />
+          <button
+            type="button"
+            className="inline-flex size-9 items-center justify-center rounded-lg border"
+            onClick={() => setMobileOpen((prev) => !prev)}
+            aria-label="Toggle navigation menu"
+          >
+            {mobileOpen ? <X className="size-5" /> : <Menu className="size-5" />}
+          </button>
+        </div>
       </div>
 
       {mobileOpen && (
@@ -206,6 +221,22 @@ export function Navbar() {
                     <span className="text-sm font-medium">{user.name}</span>
                     <Badge variant="secondary">{ROLE_LABELS[user.role] ?? user.role}</Badge>
                   </div>
+                  <Link
+                    href={`/${user.role}/dashboard`}
+                    onClick={() => setMobileOpen(false)}
+                    className={cn(buttonVariants({ variant: 'outline' }), 'w-full justify-start')}
+                  >
+                    <LayoutDashboard className="mr-2 size-4" />
+                    Dashboard
+                  </Link>
+                  <Link
+                    href={`/${user.role}/profile`}
+                    onClick={() => setMobileOpen(false)}
+                    className={cn(buttonVariants({ variant: 'outline' }), 'w-full justify-start')}
+                  >
+                    <User className="mr-2 size-4" />
+                    Profile
+                  </Link>
                   <button
                     type="button"
                     onClick={() => {
